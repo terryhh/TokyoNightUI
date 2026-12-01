@@ -15,8 +15,11 @@ function ns:InitTooltips()
     for _, tip in ipairs(tips) do
         if tip then
             ns:ApplyBackdrop(tip, t.bgAlt, t.border)
-            tip:HookScript("OnShow", function(self)
-                ns:ApplyBackdrop(self, t.bgAlt, t.border)
+            -- Reset on clear (not on show) so the item-quality border set during
+            -- OnTooltipSetItem isn't overwritten when the tooltip appears.
+            tip:HookScript("OnTooltipCleared", function(self)
+                if self.NineSlice then self.NineSlice:SetAlpha(0) end
+                self:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1.0)
             end)
         end
     end

@@ -37,12 +37,9 @@ local function SkinButton(btn)
     end
 end
 
-local fadeTargets = {
-    MultiBarRight,
-    MultiBarLeft,
-    MicroMenuContainer,
-    BagsBar,
-}
+-- Built at init so missing frames (e.g. MicroMenuContainer on older clients)
+-- don't leave nil holes that cut ipairs short.
+local fadeTargets = {}
 
 function ns:UpdateCombatVisibility()
     local inCombat = UnitAffectingCombat("player")
@@ -61,6 +58,10 @@ function ns:UpdateCombatVisibility()
 end
 
 function ns:InitActionBars()
+    for _, name in ipairs({ "MultiBarRight", "MultiBarLeft", "MicroMenuContainer", "BagsBar", "MainMenuBarBackpackButton" }) do
+        if _G[name] then table.insert(fadeTargets, _G[name]) end
+    end
+
     local prefixes = {
         "ActionButton",
         "MultiBarBottomLeftButton",
@@ -81,7 +82,9 @@ function ns:InitActionBars()
     for _, bar in ipairs(fadeTargets) do
         if bar then
             bar:HookScript("OnEnter", function(self) ns:FadeFrame(self, 1.0, 0.12) end)
-            bar:HookScript("OnLeave", function() ns:UpdateCombatVisibility() end)
+            bar:HookScript("OnLeave", function(self)
+                if not self:IsMouseOver() then ns:UpdateCombatVisibility() end
+            end)
         end
     end
 

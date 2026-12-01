@@ -2,8 +2,10 @@
 ## Title: |cff7aa2f7TokyoNight|r|cffbb9af7UI|r
 ## Notes: Sleek TokyoNight Storm suite for WoW: Forever — All-in-One Bag, Centralized Auras, Party/Raid Grid, Auto-Compare Tooltips, Styled Chat, Cooldowns & Combat HUD.
 ## Author: Terry Hall
-## Version: 2.2.0
+## Version: @project-version@
 ## SavedVariables: TokyoNightUIDB
+## X-License: MIT
+## X-Website: https://github.com/terryhh/TokyoNightUI
 
 Core.lua
 Chat.lua

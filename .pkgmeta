@@ -1,0 +1,13 @@
+package-as: TokyoNightUI
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - .github
+  - .gitignore
+  - .pkgmeta
+  - docs
+  - scripts
+  - dist

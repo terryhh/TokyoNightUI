@@ -1,5 +1,14 @@
 local addonName, ns = ...
 
+local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+ns.version = (GetMeta and GetMeta(addonName, "Version")) or "dev"
+if ns.version:find("@", 1, true) then ns.version = "dev" end
+
+ns.PREFIX = "|cff7aa2f7TokyoNightUI:|r "
+function ns:Print(msg)
+    print(ns.PREFIX .. tostring(msg))
+end
+
 ns.themes = {
     tokyonight = {
         name = "TokyoNight Storm",
@@ -71,8 +80,8 @@ local defaults = {
 }
 
 ns.media = {
-    flat = "Interface\Buttons\WHITE8X8",
-    bar = "Interface\TargetingFrame\UI-StatusBar",
+    flat = "Interface\\Buttons\\WHITE8X8",
+    bar = "Interface\\TargetingFrame\\UI-StatusBar",
     font = STANDARD_TEXT_FONT,
 }
 
@@ -85,6 +94,12 @@ function ns:ApplyBackdrop(frame, bgOverride, borderOverride)
     if not frame then return end
     if not frame.SetBackdrop then
         Mixin(frame, BackdropTemplateMixin)
+        -- BackdropTemplate wires OnSizeChanged itself; a manual Mixin does not,
+        -- so the backdrop would never resize with the frame.
+        frame:HookScript("OnSizeChanged", frame.OnBackdropSizeChanged)
+    end
+    if frame.NineSlice then
+        frame.NineSlice:SetAlpha(0)
     end
     frame:SetBackdrop({
         bgFile = ns.media.flat,
@@ -155,33 +170,50 @@ function ns:FormatShortValue(val)
     return ok and result or ""
 end
 
+-- Alpha-only fader. Blizzard's UIFrameFade calls frame:Show(), which raises
+-- ADDON_ACTION_BLOCKED on protected frames (action bars, unit buttons) in combat.
+local fading = {}
+local fadeDriver = CreateFrame("Frame")
+fadeDriver:Hide()
+fadeDriver:SetScript("OnUpdate", function(self, elapsed)
+    local active = false
+    for frame, info in pairs(fading) do
+        info.t = info.t + elapsed
+        local p = math.min(1, info.t / info.dur)
+        frame:SetAlpha(info.from + (info.to - info.from) * p)
+        if p >= 1 then
+            fading[frame] = nil
+        else
+            active = true
+        end
+    end
+    if not active then self:Hide() end
+end)
+
 function ns:FadeFrame(frame, targetAlpha, duration)
     if not frame then return end
-    if UIFrameFadeIn and UIFrameFadeOut then
-        local current = frame:GetAlpha()
-        if math.abs(current - targetAlpha) < 0.02 then
-            frame:SetAlpha(targetAlpha)
-            return
-        end
-        if targetAlpha > current then
-            UIFrameFadeIn(frame, duration or 0.22, current, targetAlpha)
-        else
-            UIFrameFadeOut(frame, duration or 0.28, current, targetAlpha)
-        end
-    else
+    local current = frame:GetAlpha()
+    if math.abs(current - targetAlpha) < 0.02 then
+        fading[frame] = nil
         frame:SetAlpha(targetAlpha)
+        return
     end
+    fading[frame] = { from = current, to = targetAlpha, t = 0, dur = duration or 0.25 }
+    fadeDriver:Show()
 end
 
 function ns:MakeMovable(frame, key, displayName)
     local t = ns:GetTheme()
     frame:SetMovable(true)
     frame:SetClampedToScreen(true)
-    frame:RegisterForDrag("LeftButton")
 
+    -- The overlay owns dragging, so holder frames that don't take mouse input
+    -- (aura rows, raid grid, cast bar) can still be moved.
     local overlay = CreateFrame("Frame", nil, frame, "BackdropTemplate")
     overlay:SetAllPoints(frame)
     overlay:SetFrameStrata("DIALOG")
+    overlay:EnableMouse(true)
+    overlay:RegisterForDrag("LeftButton")
     ns:ApplyBackdrop(overlay, { t.accent[1], t.accent[2], t.accent[3], 0.25 }, t.accent)
     overlay:Hide()
 
@@ -193,22 +225,23 @@ function ns:MakeMovable(frame, key, displayName)
 
     frame.moveOverlay = overlay
 
-    frame:SetScript("OnDragStart", function(self)
+    overlay:SetScript("OnDragStart", function()
         if not InCombatLockdown() and not TokyoNightUIDB.locked then
-            self:StartMoving()
+            frame:StartMoving()
         end
     end)
 
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
+    overlay:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        if InCombatLockdown() then return end
         local snap = TokyoNightUIDB.gridSnap or 8
-        local point, _, relPoint, x, y = self:GetPoint()
+        local point, _, relPoint, x, y = frame:GetPoint()
         if snap > 1 then
             x = math.floor((x / snap) + 0.5) * snap
             y = math.floor((y / snap) + 0.5) * snap
-            self:ClearAllPoints()
-            self:SetPoint(point, UIParent, relPoint, x, y)
         end
+        frame:ClearAllPoints()
+        frame:SetPoint(point, UIParent, relPoint, x, y)
         TokyoNightUIDB.positions[key] = { point = point, relPoint = relPoint, x = x, y = y }
     end)
 
@@ -228,23 +261,76 @@ end
 
 function ns:ToggleMoveMode()
     if InCombatLockdown() then
-        print("|cff7aa2f7TokyoNightUI:|r Cannot unlock frames during combat.")
+        ns:Print("Cannot unlock frames during combat.")
         return
     end
     TokyoNightUIDB.locked = not TokyoNightUIDB.locked
+    local locked = TokyoNightUIDB.locked
     for _, f in pairs(ns.movableFrames or {}) do
-        if f.moveOverlay then
-            if TokyoNightUIDB.locked then
-                f.moveOverlay:Hide()
-            else
-                f.moveOverlay:Show()
+        if locked then
+            if f.moveOverlay then f.moveOverlay:Hide() end
+            if f.tokyoUnitWatch then
+                RegisterUnitWatch(f)
+            elseif f.tokyoShownForMove then
+                f:Hide()
+            end
+            f.tokyoShownForMove = nil
+        else
+            if f.moveOverlay then f.moveOverlay:Show() end
+            -- Show empty frames (no target, no pet, cast bar idle) so they can be placed.
+            if f.tokyoUnitWatch then
+                UnregisterUnitWatch(f)
+                f:Show()
+            elseif not f:IsShown() then
+                f.tokyoShownForMove = true
+                f:Show()
             end
         end
     end
-    if TokyoNightUIDB.locked then
-        print("|cff7aa2f7TokyoNightUI:|r Layout locked and grid-saved.")
+    if locked then
+        ns:Print("Layout locked and saved.")
     else
-        print("|cff7aa2f7TokyoNightUI:|r Layout unlocked (8px grid snap). Drag frames, then type |cff7dcfff/tnui unlock|r to lock.")
+        ns:Print("Layout unlocked (8px grid snap). Drag frames, then type |cff7dcfff/tnui unlock|r to lock.")
+    end
+end
+
+function ns:SellJunk()
+    local total = 0
+    for bag = 0, 4 do
+        local slots = C_Container.GetContainerNumSlots(bag) or 0
+        for slot = 1, slots do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.quality == Enum.ItemQuality.Poor and not info.hasNoValue and not info.isLocked then
+                local sellPrice = select(11, GetItemInfo(info.itemID))
+                if sellPrice and sellPrice > 0 then
+                    total = total + sellPrice * (info.stackCount or 1)
+                end
+                C_Container.UseContainerItem(bag, slot)
+            end
+        end
+    end
+    if total > 0 then
+        ns:Print("Sold grey junk for " .. GetCoinTextureString(total))
+    end
+end
+
+local function AutoRepair()
+    if not CanMerchantRepair() then return end
+    local cost, canRepair = GetRepairAllCost()
+    if not canRepair or cost <= 0 then return end
+    if TokyoNightUIDB.useGuildRepair and IsInGuild() and CanGuildBankRepair and CanGuildBankRepair() then
+        local guildMoney = GetGuildBankWithdrawMoney()
+        if guildMoney == -1 or guildMoney >= cost then
+            RepairAllItems(true)
+            ns:Print("Repaired gear for " .. GetCoinTextureString(cost) .. " (guild bank)")
+            return
+        end
+    end
+    if GetMoney() >= cost then
+        RepairAllItems(false)
+        ns:Print("Repaired gear for " .. GetCoinTextureString(cost))
+    else
+        ns:Print("Not enough gold to repair (" .. GetCoinTextureString(cost) .. " needed).")
     end
 end
 
@@ -253,8 +339,9 @@ bootFrame:RegisterEvent("ADDON_LOADED")
 bootFrame:RegisterEvent("MERCHANT_SHOW")
 bootFrame:RegisterEvent("LOOT_READY")
 
-bootFrame:SetScript("OnEvent", function(_, event, arg1)
+bootFrame:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" and arg1 == addonName then
+        self:UnregisterEvent("ADDON_LOADED")
         TokyoNightUIDB = TokyoNightUIDB or {}
         for k, v in pairs(defaults) do
             if TokyoNightUIDB[k] == nil then
@@ -262,56 +349,26 @@ bootFrame:SetScript("OnEvent", function(_, event, arg1)
             end
         end
         TokyoNightUIDB.positions = TokyoNightUIDB.positions or {}
+        -- Always start locked; a stale "unlocked" flag would leave drag overlays hidden but active.
+        TokyoNightUIDB.locked = true
 
-        if ns.InitChat then ns:InitChat() end
-        if ns.InitUnitFrames then ns:InitUnitFrames() end
-        if ns.InitAuras then ns:InitAuras() end
-        if ns.InitGroupFrames then ns:InitGroupFrames() end
-        if ns.InitNameplates then ns:InitNameplates() end
-        if ns.InitActionBars then ns:InitActionBars() end
-        if ns.InitCooldowns then ns:InitCooldowns() end
-        if ns.InitBags then ns:InitBags() end
-        if ns.InitTooltips then ns:InitTooltips() end
-        if ns.InitHUD then ns:InitHUD() end
+        local modules = {
+            "InitChat", "InitUnitFrames", "InitAuras", "InitGroupFrames", "InitNameplates",
+            "InitActionBars", "InitCooldowns", "InitBags", "InitTooltips", "InitHUD",
+        }
+        for _, fn in ipairs(modules) do
+            if ns[fn] then
+                local ok, err = pcall(ns[fn], ns)
+                if not ok then
+                    ns:Print("|cfff7768e" .. fn .. " failed:|r " .. tostring(err))
+                end
+            end
+        end
 
-        print("|cff7aa2f7TokyoNight|r|cffbb9af7UI|r |cff9ece6av2.2|r loaded. Type |cff7dcfff/tnui|r for settings or |cff7dcfff/tnui unlock|r to move.")
+        print("|cff7aa2f7TokyoNight|r|cffbb9af7UI|r |cff9ece6a" .. ns.version .. "|r loaded. Type |cff7dcfff/tnui|r for settings or |cff7dcfff/tnui unlock|r to move.")
     elseif event == "MERCHANT_SHOW" then
-        if TokyoNightUIDB.autoSellJunk then
-            local totalCopper = 0
-            for bag = 0, 4 do
-                local slots = C_Container and C_Container.GetContainerNumSlots(bag) or 0
-                for slot = 1, slots do
-                    local info = C_Container.GetContainerItemInfo(bag, slot)
-                    if info and info.quality == Enum.ItemQuality.Poor and not info.hasNoValue then
-                        local _, _, _, _, _, _, _, _, _, _, sellPrice = GetItemInfo(info.itemID)
-                        if sellPrice and sellPrice > 0 then
-                            totalCopper = totalCopper + (sellPrice * (info.stackCount or 1))
-                        end
-                        C_Container.UseContainerItem(bag, slot)
-                    end
-                end
-            end
-            if totalCopper > 0 then
-                print("|cff7aa2f7TokyoNightUI:|r Sold grey junk for " .. GetCoinTextureString(totalCopper))
-            end
-        end
-        if TokyoNightUIDB.autoRepair and CanMerchantRepair() then
-            local cost, canRepair = GetRepairAllCost()
-            if canRepair and cost > 0 then
-                local usedGuild = false
-                if TokyoNightUIDB.useGuildRepair and IsInGuild() and CanGuildBankRepair and CanGuildBankRepair() then
-                    local guildMoney = GetGuildBankWithdrawMoney()
-                    if guildMoney == -1 or guildMoney >= cost then
-                        RepairAllItems(true)
-                        usedGuild = true
-                    end
-                end
-                if not usedGuild and GetMoney() >= cost then
-                    RepairAllItems(false)
-                end
-                print("|cff7aa2f7TokyoNightUI:|r Repaired gear for " .. GetCoinTextureString(cost))
-            end
-        end
+        if TokyoNightUIDB.autoSellJunk then ns:SellJunk() end
+        if TokyoNightUIDB.autoRepair then AutoRepair() end
     elseif event == "LOOT_READY" then
         if TokyoNightUIDB.fastLoot and GetCVarBool("autoLootDefault") ~= IsModifiedClick("AUTOLOOTTOGGLE") then
             for i = GetNumLootItems(), 1, -1 do
@@ -328,7 +385,7 @@ local function OpenConfigPanel()
     end
     local t = ns:GetTheme()
     local f = CreateFrame("Frame", "TokyoNightUIConfigPanel", UIParent, "BackdropTemplate")
-    f:SetSize(440, 480)
+    f:SetSize(440, 616)
     f:SetPoint("CENTER")
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true)
@@ -337,6 +394,7 @@ local function OpenConfigPanel()
     f:SetScript("OnDragStart", f.StartMoving)
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     ns:ApplyBackdrop(f, t.bg, t.accent)
+    tinsert(UISpecialFrames, "TokyoNightUIConfigPanel")
 
     local header = f:CreateFontString(nil, "OVERLAY")
     header:SetFont(ns.media.font, 15, "OUTLINE")
@@ -366,7 +424,7 @@ local function OpenConfigPanel()
         btn:SetText(ns.themes[tKey].name)
         btn:SetScript("OnClick", function()
             TokyoNightUIDB.theme = tKey
-            print("|cff7aa2f7TokyoNightUI:|r Theme switched to " .. ns.themes[tKey].name .. ". Type |cff7dcfff/reload|r to refresh.")
+            ns:Print("Theme switched to " .. ns.themes[tKey].name .. ". Click |cff7dcfffReload UI|r to apply.")
         end)
     end
 
@@ -378,13 +436,19 @@ local function OpenConfigPanel()
         { key = "autoCompareGear", label = "Auto-Compare Equipped Gear on Hover (no Shift needed)" },
         { key = "styleChat", label = "TokyoNight Chat Frame, EditBox & Channel Colors" },
         { key = "combatFade", label = "Dynamic Combat Fade (hide clutter until combat)" },
-        { key = "showCooldownHUD", label = "Center Cooldown Tracker & Auto-Attack Swing Bar" },
-        { key = "autoSellJunk", label = "Auto-sell grey items & guild-first auto-repair" },
+        { key = "showCooldownHUD", label = "Center Cooldown Tracker" },
+        { key = "showSwingTimer", label = "Auto-Attack / Shoot Swing Timer" },
+        { key = "showNameplates", label = "TokyoNight Nameplates" },
+        { key = "chatTimestamps", label = "Chat Timestamps" },
+        { key = "afkDim", label = "Cinematic AFK Screen" },
+        { key = "autoSellJunk", label = "Auto-sell grey items at vendors" },
+        { key = "autoRepair", label = "Auto-repair at vendors (guild bank first)" },
+        { key = "fastLoot", label = "Fast auto-loot" },
     }
 
     for i, opt in ipairs(toggles) do
         local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-        cb:SetPoint("TOPLEFT", 14, -112 - ((i - 1) * 30))
+        cb:SetPoint("TOPLEFT", 14, -112 - ((i - 1) * 28))
         cb:SetChecked(TokyoNightUIDB[opt.key])
         cb.text:SetText(opt.label)
         cb.text:SetTextColor(t.text[1], t.text[2], t.text[3])
@@ -394,6 +458,18 @@ local function OpenConfigPanel()
             if ns.UpdateCombatVisibility then ns:UpdateCombatVisibility() end
         end)
     end
+
+    local note = f:CreateFontString(nil, "OVERLAY")
+    note:SetFont(ns.media.font, 10, "")
+    note:SetPoint("BOTTOMLEFT", 16, 52)
+    note:SetTextColor(t.textMuted[1], t.textMuted[2], t.textMuted[3])
+    note:SetText("Module and theme changes take effect after Reload UI.")
+
+    local reloadBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    reloadBtn:SetSize(96, 22)
+    reloadBtn:SetPoint("BOTTOMRIGHT", -16, 48)
+    reloadBtn:SetText("Reload UI")
+    reloadBtn:SetScript("OnClick", ReloadUI)
 
     local unlockBtn = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
     unlockBtn:SetSize(128, 28)
@@ -432,6 +508,8 @@ SlashCmdList["TOKYONIGHTUI"] = function(msg)
         if ns.TriggerPreview then ns:TriggerPreview() end
     elseif msg == "bags" or msg == "bag" then
         if ns.ToggleBags then ns:ToggleBags() end
+    elseif msg == "version" then
+        ns:Print("Version " .. ns.version)
     elseif msg == "reset" then
         if not InCombatLockdown() then
             TokyoNightUIDB.positions = {}

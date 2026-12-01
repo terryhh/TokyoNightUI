@@ -23,6 +23,7 @@ function ns:InitBags()
         TokyoNightUIDB.positions["BagWindow"] = { point = point, relPoint = relPoint, x = x, y = y }
     end)
     bagWin:Hide()
+    tinsert(UISpecialFrames, "TokyoNightBagWindow")
 
     local title = bagWin:CreateFontString(nil, "OVERLAY")
     title:SetFont(ns.media.font, 13, "OUTLINE")
@@ -74,15 +75,7 @@ function ns:InitBags()
             print("|cff7aa2f7TokyoNightUI:|r Open a vendor window first to sell grey items.")
             return
         end
-        for bag = 0, 4 do
-            local slots = C_Container.GetContainerNumSlots(bag) or 0
-            for slot = 1, slots do
-                local info = C_Container.GetContainerItemInfo(bag, slot)
-                if info and info.quality == Enum.ItemQuality.Poor and not info.hasNoValue then
-                    C_Container.UseContainerItem(bag, slot)
-                end
-            end
-        end
+        ns:SellJunk()
     end)
 
     local goldText = bagWin:CreateFontString(nil, "OVERLAY")
@@ -160,7 +153,7 @@ function ns:InitBags()
                     btn:SetBackdropBorderColor(qr, qg, qb, 1.0)
 
                     if query ~= "" then
-                        local itemName = (GetItemInfo(info.itemID) or ""):lower()
+                        local itemName = (GetItemInfo(info.itemID) or (info.hyperlink and info.hyperlink:match("%[(.-)%]")) or ""):lower()
                         btn:SetAlpha(itemName:find(query, 1, true) and 1.0 or 0.20)
                     else
                         btn:SetAlpha(1.0)

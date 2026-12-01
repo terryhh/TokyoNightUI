@@ -1,0 +1,23 @@
+name: Package and release
+
+# Push a tag like v2.3.0 to build the zip and upload it to CurseForge and GitHub Releases.
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub Release
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # packager builds the changelog/version from tags
+
+      - name: Package and upload
+        uses: BigWigsMods/packager@v2

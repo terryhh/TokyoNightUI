@@ -8,6 +8,7 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
     frame:SetAttribute("*type1", "target")
     frame:SetAttribute("*type2", "togglemenu")
     RegisterUnitWatch(frame)
+    frame.tokyoUnitWatch = true
     ns:ApplyBackdrop(frame)
 
     local hpHeight = showPower and (height - powerHeight - 3) or (height - 2)
@@ -191,10 +192,22 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
     end
 
     frame:SetScript("OnEvent", function(_, event, arg1)
-        if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_TARGET_CHANGED" or arg1 == unit or arg1 == "target" or arg1 == "player" then
+        if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_TARGET_CHANGED" or event == "UNIT_PET"
+            or arg1 == unit or (unit == "targettarget" and arg1 == "target") then
             UpdateUnit()
         end
     end)
+
+    -- Unit events never fire for "targettarget", so poll it.
+    if unit == "targettarget" then
+        local acc = 0
+        frame:HookScript("OnUpdate", function(_, elapsed)
+            acc = acc + elapsed
+            if acc < 0.2 then return end
+            acc = 0
+            UpdateUnit()
+        end)
+    end
 
     frame:SetScript("OnEnter", function(self)
         GameTooltip_SetDefaultAnchor(GameTooltip, self)

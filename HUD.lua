@@ -3,6 +3,14 @@ local _, ns = ...
 function ns:InitHUD()
     local t = ns:GetTheme()
 
+    -- Replace Blizzard's player cast bar rather than stacking on top of it.
+    local blizzCast = CastingBarFrame or PlayerCastingBarFrame
+    if blizzCast then
+        blizzCast:UnregisterAllEvents()
+        blizzCast:Hide()
+        blizzCast:SetScript("OnShow", blizzCast.Hide)
+    end
+
     local castFrame = CreateFrame("Frame", "TokyoNightCastBar", UIParent, "BackdropTemplate")
     castFrame:SetSize(256, 22)
     ns:RestorePosition(castFrame, "CastBar", "CENTER", UIParent, "CENTER", 0, -144)
@@ -59,8 +67,18 @@ function ns:InitHUD()
     castEvents:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
     castEvents:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
     castEvents:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player")
+    castEvents:RegisterUnitEvent("UNIT_SPELLCAST_DELAYED", "player")
+    castEvents:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_UPDATE", "player")
     castEvents:SetScript("OnEvent", function(_, event)
-        if event == "UNIT_SPELLCAST_START" then
+        if event == "UNIT_SPELLCAST_DELAYED" or event == "UNIT_SPELLCAST_CHANNEL_UPDATE" then
+            -- Pushback: re-read the cast window.
+            local infoFn = (event == "UNIT_SPELLCAST_DELAYED") and UnitCastingInfo or UnitChannelInfo
+            local _, _, _, startMS, endMS = infoFn("player")
+            if startMS and endMS then
+                startTime, endTime = startMS / 1000, endMS / 1000
+                bar:SetMinMaxValues(0, endTime - startTime)
+            end
+        elseif event == "UNIT_SPELLCAST_START" then
             local name, _, _, startMS, endMS = UnitCastingInfo("player")
             if name and startMS and endMS then
                 casting, channeling, previewing = true, false, false
@@ -108,21 +126,27 @@ function ns:InitHUD()
         swingBar:SetValue(now - swingStart)
     end)
 
-    local swingEv = CreateFrame("Frame")
-    swingEv:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-    swingEv:SetScript("OnEvent", function()
-        if not TokyoNightUIDB.showSwingTimer then return end
-        local _, subEvent, _, sourceGUID = CombatLogGetCurrentEventInfo()
-        if sourceGUID == UnitGUID("player") and (subEvent == "SWING_DAMAGE" or subEvent == "SWING_MISSED" or subEvent == "RANGE_DAMAGE") then
-            local speed = UnitAttackSpeed("player")
+    if TokyoNightUIDB.showSwingTimer then
+        local playerGUID = UnitGUID("player")
+        local swingEv = CreateFrame("Frame")
+        swingEv:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+        swingEv:SetScript("OnEvent", function()
+            local _, subEvent, _, sourceGUID = CombatLogGetCurrentEventInfo()
+            if sourceGUID ~= playerGUID then return end
+            local speed
+            if subEvent == "SWING_DAMAGE" or subEvent == "SWING_MISSED" then
+                speed = UnitAttackSpeed("player")
+            elseif subEvent == "RANGE_DAMAGE" or subEvent == "RANGE_MISSED" then
+                speed = UnitRangedDamage("player")
+            end
             if speed and speed > 0 then
                 swingStart = GetTime()
                 swingEnd = swingStart + speed
                 swingBar:SetMinMaxValues(0, speed)
                 swingFrame:Show()
             end
-        end
-    end)
+        end)
+    end
 
     local infoBar = CreateFrame("Frame", "TokyoNightInfoPill", UIParent, "BackdropTemplate")
     infoBar:SetSize(356, 22)
@@ -159,6 +183,9 @@ function ns:InitHUD()
         Minimap:SetMaskTexture(ns.media.flat)
         if MinimapBackdrop then MinimapBackdrop:Hide() end
         if MinimapBorderTop then MinimapBorderTop:Hide() end
+        if MinimapBorder then MinimapBorder:Hide() end
+        -- Tell other addons (e.g. LibDBIcon) the minimap is square.
+        function GetMinimapShape() return "SQUARE" end
 
         local mmBorder = CreateFrame("Frame", nil, Minimap, "BackdropTemplate")
         mmBorder:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -1, 1)

@@ -8,6 +8,14 @@ function ns:InitGroupFrames()
         CompactRaidFrameManager:UnregisterAllEvents()
         CompactRaidFrameManager:Hide()
     end
+    for i = 1, 4 do
+        local pf = _G["PartyMemberFrame" .. i]
+        if pf then
+            pf:UnregisterAllEvents()
+            pf:Hide()
+            pf:SetScript("OnShow", pf.Hide)
+        end
+    end
 
     local partyHolder = CreateFrame("Frame", "TokyoNightPartyHolder", UIParent)
     partyHolder:SetSize(148, 190)
@@ -92,66 +100,94 @@ function ns:InitGroupFrames()
         raidCells[i] = cell
     end
 
+    local frameByUnit = {}
+    for i = 1, 4 do frameByUnit["party" .. i] = partyRows[i] end
+    for i = 1, 40 do frameByUnit["raid" .. i] = raidCells[i] end
+
+    local function UpdateHealth(unit, f)
+        local r, g, b = ns:GetUnitColor(unit)
+        if not UnitIsConnected(unit) or UnitIsDeadOrGhost(unit) then
+            r, g, b = t.textMuted[1], t.textMuted[2], t.textMuted[3]
+        end
+        f.hp:SetStatusBarColor(r, g, b)
+        local cur, max = UnitHealth(unit), UnitHealthMax(unit)
+        if max then f.hp:SetMinMaxValues(0, max) end
+        if cur then f.hp:SetValue(cur) end
+    end
+
+    local function UpdatePower(unit, f)
+        if not f.pwr then return end
+        local _, pToken = UnitPowerType(unit)
+        local pc = PowerBarColor[pToken] or { r = t.accent[1], g = t.accent[2], b = t.accent[3] }
+        f.pwr:SetStatusBarColor(pc.r, pc.g, pc.b)
+        local pcCur, pcMax = UnitPower(unit), UnitPowerMax(unit)
+        if pcMax then f.pwr:SetMinMaxValues(0, pcMax) end
+        if pcCur then f.pwr:SetValue(pcCur) end
+    end
+
+    local function UpdateRange(unit, f)
+        local inRange, checked = UnitInRange(unit)
+        f:SetAlpha((checked and not inRange) and 0.45 or 1.0)
+    end
+
+    local function UpdateUnitFull(unit, f)
+        if not UnitExists(unit) then return end
+        UpdateHealth(unit, f)
+        UpdatePower(unit, f)
+        UpdateRange(unit, f)
+        f.nameTxt:SetText(UnitName(unit) or "")
+        if f.roleTxt then
+            local role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(unit)
+            if role == "TANK" then f.roleTxt:SetText("|cff7dcfffTNK|r")
+            elseif role == "HEALER" then f.roleTxt:SetText("|cff9ece6aHEL|r")
+            else f.roleTxt:SetText("") end
+        end
+    end
+
     local function RefreshAllGroupFrames()
         local inRaid = IsInRaid()
-        if not InCombatLockdown() then
-            if inRaid then
-                partyHolder:Hide()
-                raidHolder:Show()
-            else
-                raidHolder:Hide()
-                partyHolder:Show()
-            end
+        if not InCombatLockdown() and TokyoNightUIDB.locked then
+            partyHolder:SetShown(not inRaid)
+            raidHolder:SetShown(inRaid)
         end
-
-        if inRaid then
-            for i = 1, 40 do
-                local unit = "raid" .. i
-                local cell = raidCells[i]
-                if UnitExists(unit) then
-                    local r, g, b = ns:GetUnitColor(unit)
-                    cell.hp:SetStatusBarColor(r, g, b)
-                    local cur, max = UnitHealth(unit), UnitHealthMax(unit)
-                    if max then cell.hp:SetMinMaxValues(0, max) end
-                    if cur then cell.hp:SetValue(cur) end
-                    cell.nameTxt:SetText(UnitName(unit) or "")
-                    local inRange = UnitInRange(unit)
-                    cell:SetAlpha((inRange == false) and 0.45 or 1.0)
-                end
-            end
-        else
-            for i = 1, 4 do
-                local unit = "party" .. i
-                local row = partyRows[i]
-                if UnitExists(unit) then
-                    local r, g, b = ns:GetUnitColor(unit)
-                    row.hp:SetStatusBarColor(r, g, b)
-                    local cur, max = UnitHealth(unit), UnitHealthMax(unit)
-                    if max then row.hp:SetMinMaxValues(0, max) end
-                    if cur then row.hp:SetValue(cur) end
-                    row.nameTxt:SetText(UnitName(unit) or "")
-
-                    local role = UnitGroupRolesAssigned and UnitGroupRolesAssigned(unit)
-                    if role == "TANK" then row.roleTxt:SetText("|cff7dcfffTNK|r")
-                    elseif role == "HEALER" then row.roleTxt:SetText("|cff9ece6aHEL|r")
-                    else row.roleTxt:SetText("") end
-
-                    local _, pToken = UnitPowerType(unit)
-                    local pc = PowerBarColor[pToken] or { r = t.accent[1], g = t.accent[2], b = t.accent[3] }
-                    row.pwr:SetStatusBarColor(pc.r, pc.g, pc.b)
-                    local pcCur, pcMax = UnitPower(unit), UnitPowerMax(unit)
-                    if pcMax then row.pwr:SetMinMaxValues(0, pcMax) end
-                    if pcCur then row.pwr:SetValue(pcCur) end
-                end
-            end
+        for unit, f in pairs(frameByUnit) do
+            UpdateUnitFull(unit, f)
         end
     end
 
     local grpEv = CreateFrame("Frame")
     grpEv:RegisterEvent("GROUP_ROSTER_UPDATE")
     grpEv:RegisterEvent("PLAYER_ENTERING_WORLD")
+    grpEv:RegisterEvent("PLAYER_REGEN_ENABLED") -- apply a party/raid swap deferred by combat
     grpEv:RegisterEvent("UNIT_HEALTH")
     grpEv:RegisterEvent("UNIT_MAXHEALTH")
+    grpEv:RegisterEvent("UNIT_CONNECTION")
     grpEv:RegisterEvent("UNIT_POWER_UPDATE")
-    grpEv:SetScript("OnEvent", RefreshAllGroupFrames)
+    grpEv:RegisterEvent("UNIT_MAXPOWER")
+    grpEv:RegisterEvent("UNIT_NAME_UPDATE")
+    grpEv:SetScript("OnEvent", function(_, event, unit)
+        if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" or event == "UNIT_CONNECTION" then
+            local f = frameByUnit[unit]
+            if f then UpdateHealth(unit, f) end
+        elseif event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" then
+            local f = frameByUnit[unit]
+            if f then UpdatePower(unit, f) end
+        elseif event == "UNIT_NAME_UPDATE" then
+            local f = frameByUnit[unit]
+            if f then UpdateUnitFull(unit, f) end
+        else
+            RefreshAllGroupFrames()
+        end
+    end)
+
+    -- Range has no event; poll it.
+    local acc = 0
+    grpEv:SetScript("OnUpdate", function(_, elapsed)
+        acc = acc + elapsed
+        if acc < 0.5 then return end
+        acc = 0
+        for unit, f in pairs(frameByUnit) do
+            if f:IsVisible() then UpdateRange(unit, f) end
+        end
+    end)
 end

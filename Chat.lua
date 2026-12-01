@@ -46,36 +46,49 @@ local function ApplyTokyoChatColors()
     end
 end
 
-local function FilterTokyoChatMessage(self, event, msg, author, ...)
-    if type(msg) ~= "string" then
-        return false, msg, author, ...
+-- Channel tags only exist on the fully formatted line, so rewrite them in AddMessage
+-- (chat event filters only see the raw message body).
+local channelTags = {
+    { "|h%[Guild%]|h", "|h|cff9ece6a[G]|r|h" },
+    { "|h%[Officer%]|h", "|h|cff41a6b5[O]|r|h" },
+    { "|h%[Party Leader%]|h", "|h|cff7dcfff[PL]|r|h" },
+    { "|h%[Party%]|h", "|h|cff7aa2f7[P]|r|h" },
+    { "|h%[Raid Leader%]|h", "|h|cfff7768e[RL]|r|h" },
+    { "|h%[Raid Warning%]|h", "|h|cfff7768e[RW]|r|h" },
+    { "|h%[Raid%]|h", "|h|cffff9e64[R]|r|h" },
+    { "|h%[Instance Leader%]|h", "|h|cff7dcfff[IL]|r|h" },
+    { "|h%[Instance%]|h", "|h|cff73daca[I]|r|h" },
+    { "|h%[(%d+)%. General[^%]]*%]|h", "|h|cff565f89[%1. Gen]|r|h" },
+    { "|h%[(%d+)%. Trade[^%]]*%]|h", "|h|cff7aa2f7[%1. Trade]|r|h" },
+    { "|h%[(%d+)%. LocalDefense[^%]]*%]|h", "|h|cffe0af68[%1. Def]|r|h" },
+    { "|h%[(%d+)%. LookingForGroup[^%]]*%]|h", "|h|cffbb9af7[%1. LFG]|r|h" },
+    { "|h%[(%d+)%. WorldDefense[^%]]*%]|h", "|h|cfff7768e[%1. WDef]|r|h" },
+}
+
+local function FormatChatLine(text)
+    if type(text) ~= "string" then return text end
+    for _, rule in ipairs(channelTags) do
+        text = text:gsub(rule[1], rule[2])
     end
-
-    msg = msg:gsub("^%[Guild%]", "|cff9ece6a[G]|r")
-    msg = msg:gsub("^%[Officer%]", "|cff41a6b5[O]|r")
-    msg = msg:gsub("^%[Party%]", "|cff7aa2f7[P]|r")
-    msg = msg:gsub("^%[Party Leader%]", "|cff7dcfff[PL]|r")
-    msg = msg:gsub("^%[Raid%]", "|cffff9e64[R]|r")
-    msg = msg:gsub("^%[Raid Leader%]", "|cfff7768e[RL]|r")
-    msg = msg:gsub("^%[Raid Warning%]", "|cfff7768e[RW]|r")
-    msg = msg:gsub("^%[Instance%]", "|cff73daca[I]|r")
-    msg = msg:gsub("^%[Instance Leader%]", "|cff7dcfff[IL]|r")
-    msg = msg:gsub("^%[(%d+)%. General[^%]]*%]", "|cff565f89[%1. Gen]|r")
-    msg = msg:gsub("^%[(%d+)%. Trade[^%]]*%]", "|cff7aa2f7[%1. Trade]|r")
-    msg = msg:gsub("^%[(%d+)%. LocalDefense[^%]]*%]", "|cffe0af68[%1. Def]|r")
-    msg = msg:gsub("^%[(%d+)%. LookingForGroup%]", "|cffbb9af7[%1. LFG]|r")
-
     if TokyoNightUIDB and TokyoNightUIDB.chatTimestamps then
-        local stamp = date("%H:%M")
-        msg = "|cff565f89" .. stamp .. "|r " .. msg
+        text = "|cff565f89" .. date("%H:%M") .. "|r " .. text
     end
+    return text
+end
 
-    return false, msg, author, ...
+local function HookAddMessage(chatFrame)
+    if chatFrame.tokyoAddMessageHooked or chatFrame == ChatFrame2 then return end -- leave the combat log alone
+    chatFrame.tokyoAddMessageHooked = true
+    local original = chatFrame.AddMessage
+    chatFrame.AddMessage = function(self, text, ...)
+        return original(self, FormatChatLine(text), ...)
+    end
 end
 
 local function StyleChatFrame(chatFrame)
     if not chatFrame or chatFrame.tokyoChatStyled then return end
     chatFrame.tokyoChatStyled = true
+    HookAddMessage(chatFrame)
 
     local name = chatFrame:GetName()
     local t = ns:GetTheme()
@@ -161,7 +174,8 @@ end
 
 function ns:InitChat()
     if not TokyoNightUIDB.styleChat then return end
-    if SetCVar then
+    if TokyoNightUIDB.chatTimestamps and SetCVar then
+        -- Avoid double timestamps with Blizzard's own.
         pcall(SetCVar, "showTimestamps", "none")
     end
     ApplyTokyoChatColors()
@@ -172,26 +186,12 @@ function ns:InitChat()
     end
 
     if FCF_OpenTemporaryWindow then
+        -- Temporary (whisper/pet battle) windows are ChatFrame11+, listed in CHAT_FRAMES.
         hooksecurefunc("FCF_OpenTemporaryWindow", function()
-            for i = 1, NUM_CHAT_WINDOWS or 10 do
-                local cf = _G["ChatFrame" .. i]
+            for _, frameName in ipairs(CHAT_FRAMES or {}) do
+                local cf = _G[frameName]
                 if cf then StyleChatFrame(cf) end
             end
         end)
-    end
-
-    local chatEvents = {
-        "CHAT_MSG_SAY", "CHAT_MSG_YELL", "CHAT_MSG_EMOTE", "CHAT_MSG_TEXT_EMOTE",
-        "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER",
-        "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_RAID_WARNING",
-        "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER",
-        "CHAT_MSG_GUILD", "CHAT_MSG_OFFICER",
-        "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM",
-        "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM",
-        "CHAT_MSG_CHANNEL", "CHAT_MSG_SYSTEM",
-        "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "CHAT_MSG_CURRENCY",
-    }
-    for _, ev in ipairs(chatEvents) do
-        ChatFrame_AddMessageEventFilter(ev, FilterTokyoChatMessage)
     end
 end
