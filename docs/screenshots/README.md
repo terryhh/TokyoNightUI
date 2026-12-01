@@ -1,15 +1,15 @@
 # Screenshots
 
-Images referenced by the main README. Not included in the packaged addon.
+Images used by the main README. They aren't included in the packaged addon.
 
-| File | What to capture |
+| File | What it shows |
 | :--- | :--- |
-| `overview.png` | Full UI in a typical scene (wide hero shot) |
-| `unitframes.png` | Player/target frames with buffs, debuffs and a cast bar (`/tnui test`) |
-| `raid.png` | Raid grid in a battleground or raid |
-| `bags.png` | All-in-one bag, ideally with a search active |
-| `chat.png` | Chat frame with guild/party/trade lines, plus an item tooltip |
-| `config.png` | `/tnui` Control Center |
-| `unlock.png` | `/tnui unlock` with drag overlays visible |
+| `overview.jpg` | The whole UI in combat with a target (main image) |
+| `statusline.png` | Statusline with buffs underneath |
+| `minimap.jpg` | Minimap with the XP bar and its tooltip |
+| `bags.jpg` | Bag window with an item tooltip |
+| `config.jpg` | `/tnui` Control Center |
 
-Tips: take screenshots with Print Screen (saved to `_forever_/Screenshots/`), crop, and keep each under ~500 KB (PNG or high-quality JPG). Use the same files for CurseForge's **Images** tab.
+Nice to add later: `raid.png` (party/raid frames in a group) and `editmode.png` (Edit Mode with TokyoNightUI's move boxes).
+
+Tips: hide the macOS screenshot preview before the next shot, use a daytime zone, and keep each image under ~500 KB. `sips -Z 1600 file.png` resizes on macOS. Use the same images on CurseForge's **Images** tab.

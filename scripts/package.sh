@@ -14,6 +14,7 @@ mkdir -p "$STAGE/$NAME" dist
 
 # Ship only what the client loads, plus license/readme/changelog.
 cp ./*.lua LICENSE README.md CHANGELOG.md "$STAGE/$NAME/"
+cp -R Media "$STAGE/$NAME/"
 sed "s/@project-version@/$VERSION/" "$NAME.toc" > "$STAGE/$NAME/$NAME.toc"
 
 OUT="dist/$NAME-$VERSION.zip"

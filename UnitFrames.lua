@@ -1,12 +1,16 @@
 local _, ns = ...
 
-local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower, showCast)
+-- castPlacement: "above", "below" (default) or { point, x, y, width } relative to UIParent BOTTOM.
+local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower, showCast, castPlacement)
     local t = ns:GetTheme()
     local frame = CreateFrame("Button", name, UIParent, "SecureUnitButtonTemplate,BackdropTemplate")
     frame:SetSize(width, height)
     frame:SetAttribute("unit", unit)
     frame:SetAttribute("*type1", "target")
     frame:SetAttribute("*type2", "togglemenu")
+    -- Buttons only receive left-clicks by default; without this the menu never opens.
+    frame:RegisterForClicks("AnyUp")
+    frame:SetAttribute("shift-type1", "focus") -- Shift+click sets focus securely
     RegisterUnitWatch(frame)
     frame.tokyoUnitWatch = true
     ns:ApplyBackdrop(frame)
@@ -24,27 +28,21 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
     hpBg:SetTexture(ns.media.flat)
     hpBg:SetVertexColor(t.bg[1], t.bg[2], t.bg[3], 0.94)
 
+    local textSize = (height >= 40 and 14) or (height >= 28 and 12) or 11
     local nameText = hp:CreateFontString(nil, "OVERLAY")
-    nameText:SetFont(ns.media.font, 11, "OUTLINE")
+    ns:StyleUnitText(nameText, textSize)
     nameText:SetPoint("LEFT", hp, "LEFT", 7, 0)
     nameText:SetJustifyH("LEFT")
     nameText:SetWidth(width * 0.60)
     nameText:SetWordWrap(false)
-    nameText:SetTextColor(t.text[1], t.text[2], t.text[3])
     frame.nameText = nameText
 
     local hpText = hp:CreateFontString(nil, "OVERLAY")
-    hpText:SetFont(ns.media.font, 11, "OUTLINE")
+    ns:StyleNumberText(hpText, textSize - 1)
     hpText:SetPoint("RIGHT", hp, "RIGHT", -7, 0)
     hpText:SetJustifyH("RIGHT")
-    hpText:SetTextColor(t.text[1], t.text[2], t.text[3])
     frame.hpText = hpText
 
-    local classTag = hp:CreateFontString(nil, "OVERLAY")
-    classTag:SetFont(ns.media.font, 10, "OUTLINE")
-    classTag:SetPoint("TOPLEFT", hp, "TOPLEFT", 4, -2)
-    classTag:SetTextColor(t.amber[1], t.amber[2], t.amber[3])
-    frame.classTag = classTag
 
     if showPower then
         local power = CreateFrame("StatusBar", nil, frame)
@@ -62,8 +60,19 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
 
     if showCast then
         local cb = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-        cb:SetSize(width, 18)
-        cb:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -4)
+        -- Big enough to read an interrupt at a glance.
+        local custom = type(castPlacement) == "table" and castPlacement
+        cb:SetSize(custom and custom[4] or width, 20)
+        if custom then
+            cb:SetParent(UIParent)
+            local key = (name or unit) .. "Cast"
+            ns:RestorePosition(cb, key, custom[1], UIParent, "BOTTOM", custom[2], custom[3])
+            ns:MakeMovable(cb, key, (unit == "target" and "Target" or unit) .. " Cast Bar")
+        elseif castPlacement == "above" then
+            cb:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, ns.GAP)
+        else
+            cb:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, -ns.GAP)
+        end
         ns:ApplyBackdrop(cb)
         cb:Hide()
 
@@ -74,14 +83,12 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
         cbBar:SetStatusBarColor(t.amber[1], t.amber[2], t.amber[3])
 
         local cbSpell = cbBar:CreateFontString(nil, "OVERLAY")
-        cbSpell:SetFont(ns.media.font, 10, "OUTLINE")
+        ns:StyleUnitText(cbSpell, 12)
         cbSpell:SetPoint("LEFT", 5, 0)
-        cbSpell:SetTextColor(t.text[1], t.text[2], t.text[3])
 
         local cbTime = cbBar:CreateFontString(nil, "OVERLAY")
-        cbTime:SetFont(ns.media.font, 10, "OUTLINE")
+        ns:StyleNumberText(cbTime, 11)
         cbTime:SetPoint("RIGHT", -5, 0)
-        cbTime:SetTextColor(t.text[1], t.text[2], t.text[3])
 
         local active, isChannel, sTime, eTime = false, false, 0, 0
         cb:SetScript("OnUpdate", function(self)
@@ -106,8 +113,10 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
         cbEv:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", unit)
         if unit == "target" then
             cbEv:RegisterEvent("PLAYER_TARGET_CHANGED")
+        elseif unit == "focus" then
+            cbEv:RegisterEvent("PLAYER_FOCUS_CHANGED")
         end
-        cbEv:SetScript("OnEvent", function()
+        local function UpdateCast()
             local spell, _, _, startMS, endMS, _, _, notInterruptible = UnitCastingInfo(unit)
             isChannel = false
             if not spell then
@@ -130,44 +139,49 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
                 active = false
                 cb:Hide()
             end
+        end
+        -- Enemy cast timings can be secret values on modern clients; hide rather than error.
+        cbEv:SetScript("OnEvent", function()
+            if not pcall(UpdateCast) then
+                active = false
+                cb:Hide()
+            end
         end)
     end
 
     local function UpdateUnit()
         if not UnitExists(unit) then return end
         local r, g, b = ns:GetUnitColor(unit)
-        hp:SetStatusBarColor(r, g, b)
+        hp:SetStatusBarColor(ns:BarColor(r, g, b))
 
         local cur = UnitHealth(unit)
         local max = UnitHealthMax(unit)
         if max then hp:SetMinMaxValues(0, max) end
         if cur then hp:SetValue(cur) end
 
-        nameText:SetText(UnitName(unit) or "")
+        local tag = ""
+        local cls = UnitClassification(unit)
+        if ns:IsSecret(cls) then cls = nil end
+        if cls == "worldboss" then tag = "|cfff7768eBoss|r "
+        elseif cls == "rareelite" then tag = "|cffbb9af7Rare+|r "
+        elseif cls == "elite" then tag = "|cffe0af68+|r "
+        elseif cls == "rare" then tag = "|cffbb9af7Rare|r " end
+        if ns:IsSecret(UnitName(unit)) then
+            nameText:SetText(UnitName(unit))
+        else
+            nameText:SetText(tag .. (UnitName(unit) or ""))
+        end
         if UnitIsDeadOrGhost(unit) then
             hpText:SetText("DEAD")
         else
-            hpText:SetText(ns:FormatShortValue(cur))
+            ns:SetValueText(hpText, cur)
         end
 
-        local cType = UnitClassification(unit)
-        if cType == "worldboss" then classTag:SetText("BOSS")
-        elseif cType == "rareelite" or cType == "elite" then classTag:SetText("+")
-        elseif cType == "rare" then classTag:SetText("R")
-        else classTag:SetText("") end
 
         if frame.power then
             local pType, pToken = UnitPowerType(unit)
-            local pColor = PowerBarColor[pToken] or PowerBarColor[pType] or { r = t.accent[1], g = t.accent[2], b = t.accent[3] }
-            if pToken == "MANA" then
-                frame.power:SetStatusBarColor(t.accent[1], t.accent[2], t.accent[3])
-            elseif pToken == "RAGE" then
-                frame.power:SetStatusBarColor(t.red[1], t.red[2], t.red[3])
-            elseif pToken == "ENERGY" or pToken == "FOCUS" then
-                frame.power:SetStatusBarColor(t.amber[1], t.amber[2], t.amber[3])
-            else
-                frame.power:SetStatusBarColor(pColor.r, pColor.g, pColor.b)
-            end
+            if ns:IsSecret(pToken) then pType, pToken = nil, nil end
+            frame.power:SetStatusBarColor(ns:GetPowerColor(pToken))
             local pCur = UnitPower(unit)
             local pMax = UnitPowerMax(unit)
             if pMax then frame.power:SetMinMaxValues(0, pMax) end
@@ -189,12 +203,15 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
         frame:RegisterEvent("UNIT_TARGET")
     elseif unit == "pet" then
         frame:RegisterEvent("UNIT_PET")
+    elseif unit == "focus" then
+        frame:RegisterEvent("PLAYER_FOCUS_CHANGED")
     end
 
     frame:SetScript("OnEvent", function(_, event, arg1)
         if event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_TARGET_CHANGED" or event == "UNIT_PET"
+            or event == "PLAYER_FOCUS_CHANGED"
             or arg1 == unit or (unit == "targettarget" and arg1 == "target") then
-            UpdateUnit()
+            pcall(UpdateUnit)
         end
     end)
 
@@ -205,7 +222,7 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
             acc = acc + elapsed
             if acc < 0.2 then return end
             acc = 0
-            UpdateUnit()
+            pcall(UpdateUnit)
         end)
     end
 
@@ -222,32 +239,37 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
     return frame
 end
 
-local function HideBlizzardFrame(f)
-    if not f then return end
-    f:UnregisterAllEvents()
-    f:Hide()
-    f:SetScript("OnShow", f.Hide)
-end
-
 function ns:InitUnitFrames()
-    if not InCombatLockdown() then
-        HideBlizzardFrame(PlayerFrame)
-        HideBlizzardFrame(TargetFrame)
-    end
+    ns:DisableBlizzard(PlayerFrame)
+    ns:DisableBlizzard(TargetFrame)
+    ns:DisableBlizzard(PetFrame)
+    ns:DisableBlizzard(FocusFrame)
+    local L = ns.layout
 
-    local player = CreateUnitFrame("TokyoNightPlayerFrame", "player", 224, 44, 8, true, false)
-    ns:RestorePosition(player, "PlayerFrame", "CENTER", UIParent, "CENTER", -256, -144)
+    local W, G = ns.UNIT_W, ns.GAP
+    local player = CreateUnitFrame("TokyoNightPlayerFrame", "player", W, 44, 8, true, false)
+    ns:RestorePosition(player, "PlayerFrame", L.player[1], UIParent, "BOTTOM", L.player[2], L.player[3])
     ns:MakeMovable(player, "PlayerFrame", "Player Frame")
 
-    local target = CreateUnitFrame("TokyoNightTargetFrame", "target", 224, 44, 8, true, true)
-    ns:RestorePosition(target, "TargetFrame", "CENTER", UIParent, "CENTER", 256, -144)
+    -- Its cast bar goes in the centre column, right above the player's: the cast you watch
+    -- for interrupts gets the most visible spot.
+    local L0 = ns.layout
+    local targetCast = { "BOTTOM", 0, L0.targetCastY, L0.castWidth }
+    local target = CreateUnitFrame("TokyoNightTargetFrame", "target", W, 44, 8, true, true, targetCast)
+    ns:RestorePosition(target, "TargetFrame", L.target[1], UIParent, "BOTTOM", L.target[2], L.target[3])
     ns:MakeMovable(target, "TargetFrame", "Target Frame")
 
-    local tot = CreateUnitFrame("TokyoNightToTFrame", "targettarget", 112, 22, 0, false, false)
-    ns:RestorePosition(tot, "TargetOfTarget", "BOTTOMRIGHT", target, "TOPRIGHT", 0, 6)
+    -- Mirrored slim rows: pet above the player, target-of-target above the target.
+    local tot = CreateUnitFrame("TokyoNightToTFrame", "targettarget", W, 18, 0, false, false)
+    ns:RestorePosition(tot, "TargetOfTarget", "BOTTOMLEFT", target, "TOPLEFT", 0, G)
     ns:MakeMovable(tot, "TargetOfTarget", "Target of Target")
 
-    local pet = CreateUnitFrame("TokyoNightPetFrame", "pet", 128, 24, 4, true, false)
-    ns:RestorePosition(pet, "PetFrame", "TOPLEFT", player, "BOTTOMLEFT", 0, -6)
+    local pet = CreateUnitFrame("TokyoNightPetFrame", "pet", W, 18, 3, true, false)
+    ns:RestorePosition(pet, "PetFrame", "BOTTOMLEFT", player, "TOPLEFT", 0, G)
     ns:MakeMovable(pet, "PetFrame", "Pet Frame")
+
+    -- Focus: essential for interrupts and crowd control in dungeons and battlegrounds.
+    local focus = CreateUnitFrame("TokyoNightFocusFrame", "focus", W, 30, 4, true, true, "above")
+    ns:RestorePosition(focus, "FocusFrame", L.focus[1], UIParent, "BOTTOM", L.focus[2], L.focus[3])
+    ns:MakeMovable(focus, "FocusFrame", "Focus Frame")
 end

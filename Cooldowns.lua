@@ -6,7 +6,7 @@ function ns:InitCooldowns()
 
     local bar = CreateFrame("Frame", "TokyoNightCooldownHUD", UIParent, "BackdropTemplate")
     bar:SetSize(256, 36)
-    ns:RestorePosition(bar, "CooldownHUD", "CENTER", UIParent, "CENTER", 0, -104)
+    ns:RestorePosition(bar, "CooldownHUD", ns.layout.cooldowns[1], UIParent, "BOTTOM", ns.layout.cooldowns[2], ns.layout.cooldowns[3])
     ns:MakeMovable(bar, "CooldownHUD", "Cooldown Tracker")
 
     local slots = {}
@@ -23,7 +23,7 @@ function ns:InitCooldowns()
         f.tex = tex
 
         local cdText = f:CreateFontString(nil, "OVERLAY")
-        cdText:SetFont(ns.media.font, 13, "OUTLINE")
+        cdText:SetFont(ns.media.mono, 13, "OUTLINE")
         cdText:SetPoint("CENTER")
         f.cdText = cdText
 
@@ -31,19 +31,26 @@ function ns:InitCooldowns()
         slots[i] = f
     end
 
-    local elapsedTotal = 0
-    bar:SetScript("OnUpdate", function(_, elapsed)
-        elapsedTotal = elapsedTotal + elapsed
-        if elapsedTotal < 0.1 then return end
-        elapsedTotal = 0
+    local function GetCooldown(slot)
+        if C_ActionBar and C_ActionBar.GetActionCooldown then
+            local info = C_ActionBar.GetActionCooldown(slot)
+            if info then return info.startTime, info.duration, info.isEnabled end
+            return nil
+        end
+        local start, duration, enabled = GetActionCooldown(slot)
+        return start, duration, enabled == 1 or enabled == true
+    end
 
+    local function Scan()
         local shown = 0
         for actionSlot = 1, 24 do
             if shown >= 6 then break end
             local actionType, id = GetActionInfo(actionSlot)
             if actionType == "spell" and id then
-                local start, duration, enabled = GetActionCooldown(actionSlot)
-                if enabled == 1 and start and duration and duration > 1.5 then
+                local start, duration, enabled = GetCooldown(actionSlot)
+                -- Cooldowns can be secret in combat on modern clients; skip those.
+                if ns:IsSecret(start) or ns:IsSecret(duration) then start = nil end
+                if enabled and start and duration and duration > 1.5 then
                     local rem = (start + duration) - GetTime()
                     if rem > 0.1 then
                         shown = shown + 1
@@ -66,6 +73,16 @@ function ns:InitCooldowns()
         end
         for i = shown + 1, 6 do
             slots[i]:Hide()
+        end
+    end
+
+    local elapsedTotal = 0
+    bar:SetScript("OnUpdate", function(_, elapsed)
+        elapsedTotal = elapsedTotal + elapsed
+        if elapsedTotal < 0.1 then return end
+        elapsedTotal = 0
+        if not pcall(Scan) then
+            for i = 1, 6 do slots[i]:Hide() end
         end
     end)
 end

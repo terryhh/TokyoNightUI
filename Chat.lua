@@ -66,7 +66,8 @@ local channelTags = {
 }
 
 local function FormatChatLine(text)
-    if type(text) ~= "string" then return text end
+    -- Messages can be secret values during restricted combat; leave those untouched.
+    if type(text) ~= "string" or ns:IsSecret(text) then return text end
     for _, rule in ipairs(channelTags) do
         text = text:gsub(rule[1], rule[2])
     end
@@ -116,8 +117,7 @@ local function StyleChatFrame(chatFrame)
 
     local btnFrame = _G[name .. "ButtonFrame"]
     if btnFrame then
-        btnFrame:Hide()
-        btnFrame:SetScript("OnShow", btnFrame.Hide)
+        ns:KeepHidden(btnFrame)
     end
     if ChatFrameMenuButton then ChatFrameMenuButton:Hide() end
     if QuickJoinToastButton then QuickJoinToastButton:Hide() end
@@ -162,14 +162,6 @@ local function StyleChatFrame(chatFrame)
         ns:ApplyBackdrop(editBox, t.bgAlt, t.accent)
     end
 
-    chatFrame:EnableMouseWheel(true)
-    chatFrame:SetScript("OnMouseWheel", function(self, delta)
-        if delta > 0 then
-            if IsShiftKeyDown() then self:ScrollToTop() else self:ScrollUp() end
-        else
-            if IsShiftKeyDown() then self:ScrollToBottom() else self:ScrollDown() end
-        end
-    end)
 end
 
 function ns:InitChat()

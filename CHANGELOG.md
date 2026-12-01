@@ -3,20 +3,64 @@
 ## v2.3.0
 
 ### Fixed
+- "Auras cannot be accessed when secret" errors in combat. The modern client blocks addon access to auras during combat, so on WoW: Forever TokyoNightUI now leaves Blizzard's live buff/debuff frame on (place it with Edit Mode) and its own aura rows are off by default. If re-enabled, they keep their last known state in combat instead of erroring.
+- Action button cooldowns errored when entering combat ("Secret values are only allowed during untainted execution"). TokyoNightUI no longer calls Blizzard's own button code; bar 1 paging is left to Blizzard.
+- Remaining Edit Mode taint: TokyoNightUI no longer hooks scripts on Blizzard frames (tooltips, Edit Mode, chat, bag slots, minimap).
+- Edit Mode threw errors ("secret value ... tainted by TokyoNightUI", micro menu and status bar errors). TokyoNightUI windows no longer use Blizzard's Esc list, and Blizzard's Edit Mode frames are no longer moved.
+- The bag window opened and closed in the same frame when pressing B (bag sound, no window).
+- **WoW: Forever runs on the modern (12.x) client**; the addon was written against the 1.x API:
+  - "Blocked from an action only available to the Blizzard UI" on load: Blizzard frames are now hidden by reparenting instead of overriding their scripts, and the combat-log swing timer is disabled on modern clients.
+  - Health values were blank: combat numbers that the client hides from addons ("secret values") are now passed to the client to format instead of erroring.
+  - Tooltip styling and unit/item hooks use the modern NineSlice and TooltipDataProcessor APIs.
+  - Auras use `C_UnitAuras`; cooldowns use `C_ActionBar`; item info uses `C_Item`.
+  - Blizzard's modern party frames, debuff frame, combined bag and cast bar are hidden properly.
+  - Nameplate names no longer get an oversized font.
+- Right-click-to-cancel on buffs was removed; cancelling auras is restricted to Blizzard code and caused the blocked-action popup.
 - Flat textures and status bars rendered blank: media paths used single backslashes, which Lua strips.
 - Frame backdrops (tooltips, action buttons) didn't resize with their frame.
 - Aura rows, raid grid, cast bar, cooldown tracker and info strip couldn't be dragged in unlock mode; hidden frames (target, pet, cast bar) are now shown while unlocked.
 - Combat fade could trigger "Interface action failed" on action bars; fading now only changes alpha.
 - Chat channel shortening (`[G]`, `[P]`, `[2. Trade]`…) never applied; it now rewrites the formatted line. Temporary whisper windows are styled too.
+- Right-click menus (set focus, whisper, inspect…) didn't open on unit, party or raid frames.
 - Target-of-target health never updated.
 - Item-quality tooltip borders were overwritten by the default border.
 - Cast bar now follows spell pushback; Blizzard's player cast bar no longer shows underneath.
 - Ranged swing timer used melee attack speed.
 - Auto-repair reported a repair even when you couldn't afford it.
 
+### Added
+- **TokyoNight Moon** theme (the default), matching folke/tokyonight.nvim Moon. Storm, Obsidian and Daybreak remain in `/tnui`.
+- **JetBrains Mono** font across TokyoNightUI frames, chat and tooltips (bundled, SIL OFL). Toggle in `/tnui`.
+- **TokyoNight class and power colours** on TokyoNightUI frames (e.g. Hunter green, Mage cyan, mana blue). Toggle in `/tnui`.
+- **Statusline** at the top in a lualine style: zone (coloured by PvP status: green friendly, red hostile, yellow contested, teal sanctuary), coordinates, FPS, latency (colour-coded) and gold.
+- **Dock** at the bottom right: bag button with free-slot count, and a menu button that shows/hides Blizzard's menu bar (place it with Edit Mode). Equipped bag slots moved into the bag window header; clicking one highlights that bag's items.
+- Bars 7–8, if enabled, sit as 3×4 wings outside the two sets.
+- Minimap: flat themed header, mouse-wheel zoom.
+- **Compact action bars**: two 3×12 sets side by side at the bottom centre (bars 1–3 left, bars 4–6 right, bar 1 and bar 4 at the bottom) (toggle in `/tnui`; drag with `/tnui unlock`). Keybinds, stance/vehicle paging and Shift+number paging still work.
+- **Side bars, pet and stance bars, bags and menu**: bars 4–5 (plus 6–8 if enabled) form a gap-free column block at the right edge; pet and stance bars sit as compact rows on top of the main block (pet only when you have one); bag slots and the micro menu form one strip at the bottom right. Side bars fade out of combat and reappear on mouseover; the bags/menu strip stays visible.
+- **Focus frame** with its own cast bar. **Shift+click** any TokyoNightUI unit, party or raid frame to set focus.
+- **Party and raid frames are now Blizzard's raid-style frames, restyled** (flat Moon fills, 1px borders, mono names) instead of TokyoNightUI's own. They keep everything Blizzard tracks live in combat: debuffs, dispel highlights, absorbs, heal prediction, private auras, range, role and aggro. Use Edit Mode → Party Frames → "Use Raid-Style Party Frames".
+
+- **Blizzard's live combat frames, arranged and themed** (WoW: Forever): the Cooldown Manager's essential and utility rows (icons scaled to the action button size) stack in the centre column (the Tracked Buffs rows are hidden, since buffs show top centre), scaled to fit without overlapping; your buffs (larger) and the debuffs on you sit top centre under the statusline instead of the top-right corner. Their icons get the Moon style (cropped, 1px border, mono timers) and the swing timers become flat Moon bars with readable mono text (place and size them in Edit Mode). They stay Blizzard's frames, so they're always accurate in combat. Toggle "arrange cooldowns & buffs" in `/tnui`.
+
+- **Edit Mode moves TokyoNightUI too**: opening Blizzard's Edit Mode shows a drag box on every TokyoNightUI element (unit frames, bar sets, cast bars, statusline, dock, XP bar…), with 8px snapping; closing it locks them. Positions are saved per character; `/tnui reset` restores the defaults. `/tnui unlock` still works on its own.
+- Your buffs/debuffs are placed top centre only while they're at Blizzard's default spot; once you move them in Edit Mode, they're left where you put them.
+
 ### Changed
+- New default layout on one grid: the player stack (frame, pet, buffs) and target stack (frame, target-of-target, debuffs) mirror each other and line up with the outer edges of the action bar cluster; the centre gap holds Blizzard's Cooldown Manager with the target cast bar (for interrupts) and player cast bar above it. Positions derive from the bar button size, so the layout stays aligned. Run `/tnui reset` to apply it if you moved frames before.
+- Unit text is larger and white with a thin outline, and health fills are slightly dimmed, so names and values are easy to read.
+- Aura timers sit under each icon instead of over its art; icons are slightly larger.
+- Elite/rare/boss markers prefix the name instead of overlapping it.
+- The centre cooldown tracker is off by default on modern clients, where Blizzard's Cooldown Manager does the same job.
+- Target cast bar is taller with larger text.
+- Flat bar texture and larger name/health text to match the glass-panel look; the player frame no longer dims out of combat.
+- Blizzard's full-width XP bar is hidden; the minimap XP strip replaces it, sits below the minimap coordinates, shows a percentage and rested XP, and has a hover tooltip.
+- The target aura row shows buffs as well as debuffs (debuffs first, yours leftmost).
+- Tighter spacing between the player, pet, target-of-target frames and aura rows.
+- Action buttons are restyled flat: Blizzard's slot art, rounded icon mask and glows are removed, and bars 5–7 are included.
+- Party frames show health values; role badges sit beside each frame.
 - Group frames update per unit instead of redrawing all 40 cells on every health tick; out-of-range dimming refreshes continuously; offline/dead members are greyed; Blizzard party frames are hidden.
-- Control Center exposes every option (swing timer, nameplates, timestamps, AFK screen, repair, fast loot), has a Reload UI button, and closes with Esc. The bag window closes with Esc.
+- Control Center redesigned as a flat Moon-themed panel with grouped options; options that don't apply on the client (cooldown tracker, swing timer, combat fade with the bar cluster) are hidden. Previously it exposed every option (swing timer, nameplates, timestamps, AFK screen, repair, fast loot), has a Reload UI button, and closes with Esc. The bag window closes with Esc.
 - A module that errors on load no longer stops the rest from loading.
 - Version is read from the `.toc` (set by the packager); `/tnui version` prints it.
 

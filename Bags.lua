@@ -23,7 +23,7 @@ function ns:InitBags()
         TokyoNightUIDB.positions["BagWindow"] = { point = point, relPoint = relPoint, x = x, y = y }
     end)
     bagWin:Hide()
-    tinsert(UISpecialFrames, "TokyoNightBagWindow")
+    ns:CloseOnEscape(bagWin)
 
     local title = bagWin:CreateFontString(nil, "OVERLAY")
     title:SetFont(ns.media.font, 13, "OUTLINE")
@@ -91,6 +91,7 @@ function ns:InitBags()
     end
 
     local itemButtons = {}
+    local filterBag -- set by clicking a bag slot in the header: highlights that bag's items
 
     local function RefreshBags()
         if not bagWin:IsShown() then return end
@@ -122,6 +123,11 @@ function ns:InitBags()
                         icon:SetPoint("BOTTOMRIGHT", -1, 1)
                     end
                     if btn.NormalTexture then btn.NormalTexture:SetAlpha(0) end
+                    -- Blizzard's "new item" glow is oversized for these slots; hide it.
+                    if btn.NewItemTexture then btn.NewItemTexture:SetAlpha(0) end
+                    if btn.BattlepayItemTexture then btn.BattlepayItemTexture:SetAlpha(0) end
+                    if btn.flashAnim then btn.flashAnim:Stop() end
+                    if btn.newitemglowAnim then btn.newitemglowAnim:Stop() end
                     itemButtons[idx] = btn
                 end
 
@@ -152,18 +158,18 @@ function ns:InitBags()
                     local qr, qg, qb = ns:GetQualityColor(info.quality)
                     btn:SetBackdropBorderColor(qr, qg, qb, 1.0)
 
-                    if query ~= "" then
-                        local itemName = (GetItemInfo(info.itemID) or (info.hyperlink and info.hyperlink:match("%[(.-)%]")) or ""):lower()
-                        btn:SetAlpha(itemName:find(query, 1, true) and 1.0 or 0.20)
-                    else
-                        btn:SetAlpha(1.0)
+                    local visible = (filterBag == nil or filterBag == bag)
+                    if visible and query ~= "" then
+                        local itemName = (ns.GetItemInfo(info.itemID) or (info.hyperlink and info.hyperlink:match("%[(.-)%]")) or ""):lower()
+                        visible = itemName:find(query, 1, true) ~= nil
                     end
+                    btn:SetAlpha(visible and 1.0 or 0.20)
                 else
                     freeSlots = freeSlots + 1
                     if icon then icon:Hide() end
                     if countTxt then countTxt:Hide() end
                     btn:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 0.65)
-                    btn:SetAlpha(query ~= "" and 0.20 or 1.0)
+                    btn:SetAlpha((query ~= "" or (filterBag ~= nil and filterBag ~= bag)) and 0.20 or 1.0)
                 end
                 btn:Show()
             end
@@ -172,42 +178,105 @@ function ns:InitBags()
         local totalRows = math.max(1, math.ceil(idx / COLS))
         bagWin:SetHeight(62 + (totalRows * (SLOT_SIZE + GAP)) + 30)
         slotCounter:SetText(string.format("(%d/%d free)", freeSlots, totalSlots))
-        goldText:SetText(GetCoinTextureString(GetMoney() or 0))
+        goldText:SetText(ns.GetCoinText(GetMoney() or 0))
     end
+
+    -- Report a refresh failure once in chat rather than leaving an empty window.
+    local RefreshBagsRaw, warned = RefreshBags, false
+    RefreshBags = function()
+        local ok, err = pcall(RefreshBagsRaw)
+        if not ok and not warned then
+            warned = true
+            ns:Print("|cfff7768eBag window error:|r " .. tostring(err))
+        end
+    end
+
+    -- Equipped bag slots live in the window header (the dock replaces Blizzard's bag bar),
+    -- so bags can still be swapped by dragging onto them.
+    local function PlaceBagSlots()
+        if InCombatLockdown() then return end
+        local x = -30
+        for _, name in ipairs({ "CharacterReagentBag0Slot", "CharacterBag3Slot", "CharacterBag2Slot", "CharacterBag1Slot", "CharacterBag0Slot" }) do
+            local slot = _G[name]
+            if slot then
+                slot:SetParent(bagWin)
+                slot:SetScale(1)
+                slot:SetSize(20, 20)
+                slot:ClearAllPoints()
+                slot:SetPoint("TOPRIGHT", bagWin, "TOPRIGHT", x, -8)
+                slot:Show()
+                x = x - 22
+            end
+        end
+    end
+    PlaceBagSlots()
+    if BagsBar and BagsBar.Layout then hooksecurefunc(BagsBar, "Layout", PlaceBagSlots) end
+    bagWin:HookScript("OnShow", PlaceBagSlots)
 
     searchBox:SetScript("OnTextChanged", RefreshBags)
     searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
 
-    function ns:ToggleBags()
-        if bagWin:IsShown() then
-            bagWin:Hide()
-        else
-            bagWin:Show()
-            RefreshBags()
-        end
-    end
-
-    hooksecurefunc("ToggleAllBags", function()
+    local function HideBlizzardBags()
         for i = 1, NUM_CONTAINER_FRAMES or 13 do
             local cf = _G["ContainerFrame" .. i]
             if cf then cf:Hide() end
         end
-        ns:ToggleBags()
-    end)
-    if OpenAllBags then
-        hooksecurefunc("OpenAllBags", function()
-            for i = 1, NUM_CONTAINER_FRAMES or 13 do
-                local cf = _G["ContainerFrame" .. i]
-                if cf then cf:Hide() end
-            end
+        if ContainerFrameCombinedBags then ContainerFrameCombinedBags:Hide() end
+    end
+
+    -- One open/close per frame. Blizzard's ToggleAllBags calls OpenAllBags/CloseAllBags
+    -- internally, so a single keypress reaches several hooks; without this the window
+    -- opened and closed again in the same frame (bag sound, no window).
+    local lastChange = -1
+    local function SetBagsShown(show)
+        HideBlizzardBags()
+        local now = GetTime()
+        if now == lastChange then return end
+        lastChange = now
+        if show then
             bagWin:Show()
             RefreshBags()
+        else
+            bagWin:Hide()
+        end
+    end
+
+    function ns:ToggleBags()
+        SetBagsShown(not bagWin:IsShown())
+    end
+
+    hooksecurefunc("ToggleAllBags", function() ns:ToggleBags() end)
+
+    -- Blizzard opens single bags in several ways (on this client, B toggles the backpack
+    -- as one bag). Those calls only keep Blizzard's bag frames closed; opening and closing
+    -- our window stays with the ToggleAllBags hook above, so B is a clean toggle.
+    -- Clicking an equipped bag (1-4) in the window header calls ToggleBag(id): highlight
+    -- that bag's items instead; clicking it again clears. B toggles the backpack (0)
+    -- through the same function on this client, so only 1-4 count, and only while open.
+    if ToggleBag then
+        hooksecurefunc("ToggleBag", function(bagID)
+            HideBlizzardBags()
+            if bagWin:IsShown() and type(bagID) == "number" and bagID >= 1 and bagID <= 4 then
+                filterBag = (filterBag ~= bagID) and bagID or nil
+                RefreshBags()
+            end
         end)
     end
+    if OpenBag then hooksecurefunc("OpenBag", function() HideBlizzardBags() end) end
+
+    bagWin:HookScript("OnHide", function()
+        filterBag = nil
+        -- Items count as seen once the bag has been opened and closed, as in Blizzard's bags.
+        if C_NewItems and C_NewItems.ClearAll then C_NewItems.ClearAll() end
+    end)
+    if ToggleBackpack then
+        hooksecurefunc("ToggleBackpack", function() ns:ToggleBags() end)
+    end
+    if OpenAllBags then
+        hooksecurefunc("OpenAllBags", function() SetBagsShown(true) end)
+    end
     if CloseAllBags then
-        hooksecurefunc("CloseAllBags", function()
-            bagWin:Hide()
-        end)
+        hooksecurefunc("CloseAllBags", function() SetBagsShown(false) end)
     end
 
     local bagEv = CreateFrame("Frame")

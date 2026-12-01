@@ -2,6 +2,7 @@ local _, ns = ...
 
 local function StyleNameplate(plate)
     if not plate or plate.tokyoPlateStyled then return end
+    if plate.IsForbidden and plate:IsForbidden() then return end
     local unitFrame = plate.UnitFrame
     if not unitFrame then return end
     plate.tokyoPlateStyled = true
@@ -17,11 +18,6 @@ local function StyleNameplate(plate)
             ns:ApplyBackdrop(bg, { t.bg[1], t.bg[2], t.bg[3], 0.88 }, t.border)
             unitFrame.healthBar.tokyoBorder = bg
         end
-    end
-
-    if unitFrame.name then
-        unitFrame.name:SetFont(ns.media.font, 11, "OUTLINE")
-        unitFrame.name:SetTextColor(t.text[1], t.text[2], t.text[3])
     end
 
     if unitFrame.castBar then
