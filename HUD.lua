@@ -51,8 +51,12 @@ function ns:InitHUD()
         startTime = GetTime()
         endTime = startTime + 4.0
         bar:SetMinMaxValues(0, 4.0)
+        bar:SetStatusBarColor(t.accent[1], t.accent[2], t.accent[3])
         spellText:SetText("TokyoNight Cast Preview")
         castFrame:Show()
+        if ns.unitFrames and ns.unitFrames.target and ns.unitFrames.target.PreviewCast then
+            ns.unitFrames.target.PreviewCast()
+        end
     end
 
     local castEvents = CreateFrame("Frame")

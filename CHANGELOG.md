@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.3.1
+
+### Fixed
+- Target and focus cast bars were hidden on modern (12.x) clients because enemy cast timings and interruptibility are secret values. They now animate natively via `UnitCastingDuration` / `UnitChannelDuration` and `StatusBar:SetTimerDuration`, format countdown text safely, evaluate secret interruptible states through `C_CurveUtil.EvaluateColorFromBoolean`, and listen for spell pushback, interruptible state changes, and empowered casts.
+- Long spell names on target and focus cast bars now clip cleanly before the remaining time text.
+
+### Changed
+- `/tnui test` (and the **test cast bar** button) now previews both the player and target cast bars together.
+
 ## v2.3.0
 
 ### Fixed

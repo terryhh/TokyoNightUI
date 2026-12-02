@@ -59,12 +59,12 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
     end
 
     if showCast then
-        local cb = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-        -- Big enough to read an interrupt at a glance.
         local custom = type(castPlacement) == "table" and castPlacement
+        local cbName = name and (name .. "CastBar") or nil
+        local cb = CreateFrame("Frame", cbName, custom and UIParent or frame, "BackdropTemplate")
+        -- Big enough to read an interrupt at a glance.
         cb:SetSize(custom and custom[4] or width, 20)
         if custom then
-            cb:SetParent(UIParent)
             local key = (name or unit) .. "Cast"
             ns:RestorePosition(cb, key, custom[1], UIParent, "BOTTOM", custom[2], custom[3])
             ns:MakeMovable(cb, key, (unit == "target" and "Target" or unit) .. " Cast Bar")
@@ -82,69 +82,225 @@ local function CreateUnitFrame(name, unit, width, height, powerHeight, showPower
         cbBar:SetStatusBarTexture(ns.media.bar)
         cbBar:SetStatusBarColor(t.amber[1], t.amber[2], t.amber[3])
 
-        local cbSpell = cbBar:CreateFontString(nil, "OVERLAY")
-        ns:StyleUnitText(cbSpell, 12)
-        cbSpell:SetPoint("LEFT", 5, 0)
-
         local cbTime = cbBar:CreateFontString(nil, "OVERLAY")
         ns:StyleNumberText(cbTime, 11)
         cbTime:SetPoint("RIGHT", -5, 0)
 
-        local active, isChannel, sTime, eTime = false, false, 0, 0
-        cb:SetScript("OnUpdate", function(self)
+        local cbSpell = cbBar:CreateFontString(nil, "OVERLAY")
+        ns:StyleUnitText(cbSpell, 12)
+        cbSpell:SetPoint("LEFT", 5, 0)
+        cbSpell:SetPoint("RIGHT", cbTime, "LEFT", -6, 0)
+        cbSpell:SetJustifyH("LEFT")
+        cbSpell:SetWordWrap(false)
+
+        local interruptibleColor = CreateColor and CreateColor(t.amber[1], t.amber[2], t.amber[3], 1)
+        local lockedColor = CreateColor and CreateColor(t.textMuted[1], t.textMuted[2], t.textMuted[3], 1)
+
+        local function ApplySecretInterruptColor(notInterruptible)
+            local c = C_CurveUtil.EvaluateColorFromBoolean(notInterruptible, lockedColor, interruptibleColor)
+            if not c then error("no color") end
+            local r, g, b = c:GetRGB()
+            if not pcall(cbBar.SetStatusBarColor, cbBar, r, g, b) then
+                local tex = cbBar:GetStatusBarTexture()
+                if not tex then error("no texture") end
+                tex:SetVertexColor(r, g, b)
+            end
+        end
+
+        local function ApplyInterruptColor(notInterruptible)
+            if ns:IsSecret(notInterruptible) then
+                if C_CurveUtil and C_CurveUtil.EvaluateColorFromBoolean and lockedColor and interruptibleColor then
+                    if pcall(ApplySecretInterruptColor, notInterruptible) then return end
+                end
+                cbBar:SetStatusBarColor(t.amber[1], t.amber[2], t.amber[3])
+            elseif notInterruptible then
+                cbBar:SetStatusBarColor(t.textMuted[1], t.textMuted[2], t.textMuted[3])
+            else
+                cbBar:SetStatusBarColor(t.amber[1], t.amber[2], t.amber[3])
+            end
+        end
+
+        local active, isChannel, previewing = false, false, false
+        local sTime, eTime, durObj = 0, 0, nil
+        local checkAcc = 0
+
+        local function StopCast()
+            active, durObj = false, nil
+            if not previewing and not cb.tokyoShownForMove then
+                cb:Hide()
+            end
+        end
+
+        local function UpdateDurationText()
+            if not (durObj and durObj.GetRemainingDuration) then
+                cbTime:SetText("")
+                return
+            end
+            local ok, rem = pcall(durObj.GetRemainingDuration, durObj)
+            if not (ok and pcall(cbTime.SetFormattedText, cbTime, "%.1f", rem)) then
+                cbTime:SetText("")
+            end
+        end
+
+        cb:SetScript("OnUpdate", function(self, elapsed)
+            if previewing then
+                local now = GetTime()
+                if now >= eTime then
+                    previewing = false
+                    if not self.tokyoShownForMove then self:Hide() end
+                    return
+                end
+                cbBar:SetValue(now - sTime)
+                cbTime:SetFormattedText("%.1f", eTime - now)
+                return
+            end
             if not active then return end
+            if durObj or eTime == 0 then
+                if not UnitExists(unit) then
+                    StopCast()
+                    return
+                end
+                if durObj then UpdateDurationText() end
+                checkAcc = checkAcc + elapsed
+                if checkAcc >= 0.2 then
+                    checkAcc = 0
+                    local c1 = UnitCastingInfo(unit)
+                    local c2 = UnitChannelInfo(unit)
+                    if not ns:IsSecret(c1) and c1 == nil and not ns:IsSecret(c2) and c2 == nil then
+                        StopCast()
+                    end
+                end
+                return
+            end
             local now = GetTime()
             if now >= eTime then
-                active = false
-                self:Hide()
+                StopCast()
                 return
             end
             local val = isChannel and (eTime - now) or (now - sTime)
             cbBar:SetValue(val)
-            cbTime:SetText(string.format("%.1f", eTime - now))
+            cbTime:SetFormattedText("%.1f", eTime - now)
         end)
 
+        frame.PreviewCast = function()
+            previewing = true
+            active = false
+            isChannel = false
+            durObj = nil
+            sTime = GetTime()
+            eTime = sTime + 4.0
+            if cbBar.SetTimerDuration then pcall(cbBar.SetTimerDuration, cbBar, nil) end
+            cbBar:SetMinMaxValues(0, 4.0)
+            cbBar:SetValue(0)
+            cbBar:SetStatusBarColor(t.amber[1], t.amber[2], t.amber[3])
+            cbSpell:SetText((unit == "target" and "Target" or unit) .. " Cast Preview")
+            cbTime:SetFormattedText("%.1f", 4.0)
+            cb:Show()
+        end
+
         local cbEv = CreateFrame("Frame")
-        cbEv:RegisterUnitEvent("UNIT_SPELLCAST_START", unit)
-        cbEv:RegisterUnitEvent("UNIT_SPELLCAST_STOP", unit)
-        cbEv:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", unit)
-        cbEv:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", unit)
-        cbEv:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", unit)
-        cbEv:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", unit)
+        local function RegUnit(ev)
+            if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid(ev) then
+                pcall(cbEv.RegisterUnitEvent, cbEv, ev, unit)
+            end
+        end
+        RegUnit("UNIT_SPELLCAST_START")
+        RegUnit("UNIT_SPELLCAST_STOP")
+        RegUnit("UNIT_SPELLCAST_FAILED")
+        RegUnit("UNIT_SPELLCAST_INTERRUPTED")
+        RegUnit("UNIT_SPELLCAST_DELAYED")
+        RegUnit("UNIT_SPELLCAST_CHANNEL_START")
+        RegUnit("UNIT_SPELLCAST_CHANNEL_STOP")
+        RegUnit("UNIT_SPELLCAST_CHANNEL_UPDATE")
+        RegUnit("UNIT_SPELLCAST_INTERRUPTIBLE")
+        RegUnit("UNIT_SPELLCAST_NOT_INTERRUPTIBLE")
+        RegUnit("UNIT_SPELLCAST_EMPOWER_START")
+        RegUnit("UNIT_SPELLCAST_EMPOWER_UPDATE")
+        RegUnit("UNIT_SPELLCAST_EMPOWER_STOP")
+        cbEv:RegisterEvent("PLAYER_ENTERING_WORLD")
         if unit == "target" then
             cbEv:RegisterEvent("PLAYER_TARGET_CHANGED")
         elseif unit == "focus" then
             cbEv:RegisterEvent("PLAYER_FOCUS_CHANGED")
         end
+
         local function UpdateCast()
             local spell, _, _, startMS, endMS, _, _, notInterruptible = UnitCastingInfo(unit)
+            local hasCast = ns:IsSecret(spell) or (spell ~= nil)
             isChannel = false
-            if not spell then
+            if not hasCast then
                 spell, _, _, startMS, endMS, _, notInterruptible = UnitChannelInfo(unit)
-                isChannel = true
+                hasCast = ns:IsSecret(spell) or (spell ~= nil)
+                isChannel = hasCast
             end
-            if spell and startMS and endMS then
+            if not hasCast then
+                StopCast()
+                return
+            end
+
+            previewing = false
+            cbSpell:SetText(spell)
+            ApplyInterruptColor(notInterruptible)
+
+            -- On modern (12.x) clients enemy cast timings are secret values; let the
+            -- StatusBar animate from the engine's DurationObject directly.
+            local newDur, isEmpowered = nil, false
+            if cbBar.SetTimerDuration then
+                local durFn = isChannel and UnitChannelDuration or UnitCastingDuration
+                if durFn then
+                    local ok, d = pcall(durFn, unit)
+                    if ok and d then newDur = d end
+                end
+                if not newDur and isChannel and UnitEmpoweredChannelDuration then
+                    local ok, d = pcall(UnitEmpoweredChannelDuration, unit)
+                    if ok and d then
+                        newDur = d
+                        isEmpowered = true
+                    end
+                end
+            end
+
+            if newDur then
+                local dir = Enum and Enum.StatusBarTimerDirection and (
+                    (isChannel and not isEmpowered) and Enum.StatusBarTimerDirection.RemainingTime
+                        or Enum.StatusBarTimerDirection.ElapsedTime
+                )
+                local interp = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.Immediate
+                if pcall(cbBar.SetTimerDuration, cbBar, newDur, interp, dir) then
+                    durObj = newDur
+                    active = true
+                    checkAcc = 0
+                    UpdateDurationText()
+                    cb:Show()
+                    return
+                end
+            end
+
+            durObj = nil
+            if not ns:IsSecret(startMS) and not ns:IsSecret(endMS) and startMS and endMS then
                 active = true
                 sTime = startMS / 1000
                 eTime = endMS / 1000
-                cbBar:SetMinMaxValues(0, eTime - sTime)
-                cbSpell:SetText(spell)
-                if notInterruptible then
-                    cbBar:SetStatusBarColor(t.textMuted[1], t.textMuted[2], t.textMuted[3])
-                else
-                    cbBar:SetStatusBarColor(t.amber[1], t.amber[2], t.amber[3])
-                end
+                cbBar:SetMinMaxValues(0, math.max(0.01, eTime - sTime))
+                local now = GetTime()
+                cbBar:SetValue(isChannel and math.max(0, eTime - now) or math.max(0, now - sTime))
+                cbTime:SetFormattedText("%.1f", math.max(0, eTime - now))
                 cb:Show()
             else
-                active = false
-                cb:Hide()
+                -- Secret timings without DurationObject support: still show the spell bar.
+                active = true
+                sTime, eTime = 0, 0
+                checkAcc = 0
+                cbBar:SetMinMaxValues(0, 1)
+                cbBar:SetValue(1)
+                cbTime:SetText("")
+                cb:Show()
             end
         end
-        -- Enemy cast timings can be secret values on modern clients; hide rather than error.
+
         cbEv:SetScript("OnEvent", function()
             if not pcall(UpdateCast) then
-                active = false
-                cb:Hide()
+                StopCast()
             end
         end)
     end
