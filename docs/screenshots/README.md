@@ -6,8 +6,8 @@ Images used by the main README. They aren't included in the packaged addon.
 | :--- | :--- |
 | `overview.jpg` | The whole UI in combat with a target (main image) |
 | `statusline.png` | Statusline with buffs underneath |
-| `minimap.jpg` | Minimap with the XP bar and its tooltip |
-| `bags.jpg` | Bag window with an item tooltip |
+| `minimap.jpg` | Square minimap with themed header and XP bar |
+| `bags.jpg` | TokyoNight all-in-one bag window with an item tooltip |
 | `config.jpg` | `/tnui` Control Center |
 
 Nice to add later: `raid.png` (party/raid frames in a group) and `editmode.png` (Edit Mode with TokyoNightUI's move boxes).

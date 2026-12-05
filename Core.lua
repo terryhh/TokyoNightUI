@@ -1,97 +1,17 @@
 local addonName, ns = ...
 
-local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-ns.version = (GetMeta and GetMeta(addonName, "Version")) or "dev"
+ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata(addonName, "Version")) or "dev"
 if ns.version:find("@", 1, true) then ns.version = "dev" end
 
--- WoW: Forever runs on the modern (12.x) client: Edit Mode, secret values in combat,
--- and a restricted combat log. Code paths below branch on these.
-ns.isModern = (EditModeManagerFrame ~= nil) or (C_UnitAuras ~= nil and UnitAura == nil)
-ns.hasSecrets = (issecretvalue ~= nil)
-
-ns.GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-ns.GetCoinText = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
+ns.GetItemInfo = C_Item.GetItemInfo
+ns.GetCoinText = C_CurrencyInfo.GetCoinTextureString
 
 function ns:IsSecret(v)
     return issecretvalue ~= nil and issecretvalue(v) or false
 end
 
--- Hide a Blizzard frame by parking it under a hidden parent. Overriding OnShow on
--- protected/Edit Mode frames taints them and triggers "blocked" popups.
-ns.hiddenParent = CreateFrame("Frame", "TokyoNightUIHiddenParent", UIParent)
-ns.hiddenParent:Hide()
-local pendingDisable = {}
-function ns:DisableBlizzard(frame, keepEvents)
-    if not frame then return end
-    if InCombatLockdown() and frame:IsProtected() then
-        pendingDisable[frame] = keepEvents or false
-        return
-    end
-    if not keepEvents then frame:UnregisterAllEvents() end
-    frame:Hide()
-    frame:SetParent(ns.hiddenParent)
-end
-
--- Show a (possibly secret) number as short text: 15.4k. Falls back to letting the
--- client format it when Lua can't compare the value.
-function ns:SetValueText(fs, val)
-    if val == nil then fs:SetText("") return end
-    if not ns:IsSecret(val) then
-        fs:SetText(ns:FormatShortValue(val))
-        return
-    end
-    if AbbreviateNumbers and pcall(function() fs:SetText(AbbreviateNumbers(val)) end) then return end
-    if AbbreviateLargeNumbers and pcall(function() fs:SetText(AbbreviateLargeNumbers(val)) end) then return end
-    if not pcall(fs.SetText, fs, val) then fs:SetText("") end
-end
-
--- Default layout: one compact cluster at the bottom centre, built around the
--- 3-row action bar block (BOTTOM, y=8, ~106px tall). All values are UIParent BOTTOM offsets.
-ns.layout = {}
-
--- Everything aligns to the action bar cluster's grid, derived from the button size:
---   outer edges  = the outer edges of the bar 4/5 wings
---   unit stacks  = player | pet | buffs on the left, target | target-of-target | debuffs
---                  on the right, mirrored, same widths, one gap (G) throughout
---   centre gap   = left for Blizzard's Cooldown Manager, cast bar above it
-ns.UNIT_W = 224   -- width of every frame in the two unit stacks (recomputed in ComputeLayout)
-ns.GAP = 3        -- the one gap used between stacked pieces
-function ns:ComputeLayout()
-    local size = TokyoNightUIDB.barButtonSize or 34
-    local gap = TokyoNightUIDB.barSpacing or 2
-    local barsY = 8
-    local blockW = 12 * size + 11 * gap
-    local blockSep = 3 * gap                         -- the split between the two 3x12 sets
-    local barsEdge = blockW + blockSep / 2           -- outer edge of the two sets
-    local barsTop = barsY + 3 * size + 2 * gap
-    local unitY = barsTop + gap + size + 6          -- above the pet/stance row (same grid)
-    -- Centre gap fits 6 cooldown icons at button size, plus a little air. The unit
-    -- frames fill the rest, so their outer edges line up with the bar sets' edges.
-    local centreHalf = math.ceil((6 * size + 5 * gap) / 2) + 4 * gap
-    local edge = barsEdge
-    ns.UNIT_W = edge - centreHalf
-    local G = ns.GAP
-    local slimTop = unitY + 44 + G + 18 + G          -- top of pet / target-of-target rows
-    -- Centre gap between the unit frames: your cast bar, with the target's cast bar
-    -- (for interrupts) just above, together the height of a unit frame.
-    local castH = 20
-    local castY = unitY
-    ns.layout = {
-        edge = edge,
-        centreHalf = centreHalf,
-        bars = { "BOTTOM", 0, barsY },
-        blockSep = blockSep,
-        barsEdge = barsEdge,
-        player = { "BOTTOMLEFT", -edge, unitY },
-        target = { "BOTTOMRIGHT", edge, unitY },
-        castBar = { "BOTTOM", 0, castY },
-        castWidth = math.floor(centreHalf * 2 - 4 * G),
-        targetCastY = castY + castH + G,
-        buffsTop = 6 + 20 + 6,                       -- Blizzard buffs: just under the statusline
-        focus = { "BOTTOMRIGHT", edge, slimTop },    -- target side, above target-of-target
-        cooldowns = { "BOTTOM", 0, unitY },
-    }
-end
+ns.GAP = 3
+ns.BUFFS_TOP = 6 + 20 + 6 -- Blizzard buffs: just under the statusline
 
 -- Unit text: white with a thin outline, readable on the dimmed bar colours.
 function ns:StyleUnitText(fs, size)
@@ -104,7 +24,6 @@ end
 
 -- Health fills are blended toward the theme background, so bright pastels become calm,
 -- navy-tinted tones and light text stays readable on them.
-ns.BAR_DIM = 0.62
 ns.BAR_BLEND = 0.55
 function ns:BarColor(r, g, b)
     local bg, a = ns:GetTheme().bg, ns.BAR_BLEND
@@ -135,6 +54,7 @@ end
 -- So a tiny poll in our own code hides them again whenever Blizzard shows them, except
 -- while Edit Mode is open (it shows its frames so they can be placed).
 local keptHidden = {}
+local keptAlpha = {}
 local hider = CreateFrame("Frame")
 hider:Hide()
 local hiderElapsed = 0
@@ -142,14 +62,28 @@ hider:SetScript("OnUpdate", function(_, elapsed)
     hiderElapsed = hiderElapsed + elapsed
     if hiderElapsed < 0.25 then return end
     hiderElapsed = 0
-    if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
+    local inEditMode = EditModeManagerFrame and EditModeManagerFrame:IsShown()
+    for _, f in ipairs(keptAlpha) do
+        local target = inEditMode and 1 or 0
+        if f:GetAlpha() ~= target then f:SetAlpha(target) end
+    end
+    if inEditMode then return end
     for _, f in ipairs(keptHidden) do
         if f:IsShown() then f:Hide() end
     end
 end)
 
 function ns:KeepHidden(frame)
-    if not frame or frame:IsProtected() then return end
+    if not frame then return end
+    if frame:IsProtected() then
+        frame:SetAlpha(0)
+        for _, f in ipairs(keptAlpha) do
+            if f == frame then return end
+        end
+        table.insert(keptAlpha, frame)
+        hider:Show()
+        return
+    end
     frame:Hide()
     for _, f in ipairs(keptHidden) do
         if f == frame then return end
@@ -178,12 +112,13 @@ end
 
 ns.themes = {
     -- TokyoNight Moon (folke/tokyonight.nvim), the default.
+    -- Slightly enriched blue channel so panels stay unmistakably Moon navy over game lighting.
     moon = {
         name = "TokyoNight Moon",
-        bg = { 0.12, 0.13, 0.19, 0.94 },        -- #1e2030 bg_dark
-        bgAlt = { 0.13, 0.14, 0.21, 0.97 },     -- #222436 bg
-        highlight = { 0.18, 0.20, 0.30, 1.0 },  -- #2f334d bg_highlight
-        border = { 0.23, 0.26, 0.38, 1.0 },     -- #3b4261 fg_gutter
+        bg = { 0.09, 0.12, 0.22, 0.94 },        -- deep Moon midnight-navy
+        bgAlt = { 0.11, 0.15, 0.27, 0.97 },     -- Moon indigo panel
+        highlight = { 0.16, 0.21, 0.37, 1.0 },  -- Moon indigo highlight
+        border = { 0.27, 0.37, 0.62, 1.0 },     -- Moon blue-indigo border
         accent = { 0.51, 0.67, 1.00, 1.0 },     -- #82aaff blue
         secondary = { 0.75, 0.60, 1.00, 1.0 },  -- #c099ff magenta
         cyan = { 0.53, 0.88, 0.99, 1.0 },       -- #86e1fc cyan
@@ -257,28 +192,23 @@ local defaults = {
     styleChat = true,
     chatTimestamps = true,
     chatFontSize = 13,
-    combatFade = true,
+    combatFade = false,
     idleOpacity = 0.18,
     showNameplates = true,
     showGroupFrames = true,
-    showAuras = true,
     showAllInOneBag = true,
+    hideMenuAndBags = true,
     styleTooltips = true,
     autoCompareGear = true,
-    showCooldownHUD = true,
-    showSwingTimer = true,
     autoSellJunk = true,
     autoRepair = true,
     useGuildRepair = true,
     fastLoot = true,
     afkDim = true,
     gridSnap = 8,
-    manageActionBars = true,
     arrangeBlizzard = true,
     customFonts = true,
     tokyoClassColors = true,
-    barButtonSize = 34,
-    barSpacing = 2,
     locked = true,
     positions = {},
 }
@@ -293,11 +223,6 @@ ns.media = {
     mono = MEDIA .. "JetBrainsMono-SemiBold.ttf",
 }
 
--- TokyoNight palette for classes and power types, used instead of Blizzard's colours
--- on TokyoNightUI frames when "TokyoNight class colours" is on.
-local function hex(h)
-    return { tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255 }
-end
 -- Classes and power types mapped onto theme colour keys, so they follow the theme.
 ns.classPalette = {
     WARRIOR = "red1", PALADIN = "pink", HUNTER = "green", ROGUE = "amber", PRIEST = "text",
@@ -330,15 +255,6 @@ function ns:GetPowerColor(token)
     if pc then return pc.r, pc.g, pc.b end
     local t = ns:GetTheme()
     return t.accent[1], t.accent[2], t.accent[3]
-end
-
--- Numbers (health, timers, XP, FPS): monospaced so they don't jitter as they change.
-function ns:StyleNumberText(fs, size)
-    fs:SetFont(ns.media.mono, size, "OUTLINE")
-    fs:SetShadowOffset(1, -1)
-    fs:SetShadowColor(0, 0, 0, 0.8)
-    local t = ns:GetTheme()
-    fs:SetTextColor(t.text[1], t.text[2], t.text[3])
 end
 
 function ns:GetTheme()
@@ -429,19 +345,6 @@ function ns:GetUnitColor(unit)
         else return t.red[1], t.red[2], t.red[3] end
     end
     return t.accent[1], t.accent[2], t.accent[3]
-end
-
-function ns:FormatShortValue(val)
-    if not val then return "" end
-    local ok, result = pcall(function()
-        if val >= 1000000 then
-            return string.format("%.1fm", val / 1000000)
-        elseif val >= 1000 then
-            return string.format("%.1fk", val / 1000)
-        end
-        return tostring(val)
-    end)
-    return ok and result or ""
 end
 
 -- Alpha-only fader. Blizzard's UIFrameFade calls frame:Show(), which raises
@@ -546,19 +449,11 @@ function ns:SetMoveMode(unlocked, quiet)
     for _, f in pairs(ns.movableFrames or {}) do
         if not unlocked then
             if f.moveOverlay then f.moveOverlay:Hide() end
-            if f.tokyoUnitWatch then
-                RegisterUnitWatch(f)
-            elseif f.tokyoShownForMove then
-                f:Hide()
-            end
+            if f.tokyoShownForMove then f:Hide() end
             f.tokyoShownForMove = nil
         else
             if f.moveOverlay then f.moveOverlay:Show() end
-            -- Show empty frames (no target, no pet, cast bar idle) so they can be placed.
-            if f.tokyoUnitWatch then
-                UnregisterUnitWatch(f)
-                f:Show()
-            elseif not f:IsShown() then
+            if not f:IsShown() then
                 f.tokyoShownForMove = true
                 f:Show()
             end
@@ -584,7 +479,8 @@ end
 
 function ns:SellJunk()
     local total = 0
-    for bag = 0, 4 do
+    local maxBag = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or 5
+    for bag = 0, maxBag do
         local slots = C_Container.GetContainerNumSlots(bag) or 0
         for slot = 1, slots do
             local info = C_Container.GetContainerItemInfo(bag, slot)
@@ -626,7 +522,6 @@ local bootFrame = CreateFrame("Frame")
 bootFrame:RegisterEvent("ADDON_LOADED")
 bootFrame:RegisterEvent("MERCHANT_SHOW")
 bootFrame:RegisterEvent("LOOT_READY")
-bootFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 
 bootFrame:SetScript("OnEvent", function(self, event, arg1)
     if event == "ADDON_LOADED" and arg1 == addonName then
@@ -647,24 +542,18 @@ bootFrame:SetScript("OnEvent", function(self, event, arg1)
             TokyoNightUIDB.migratedMoon = true
             if TokyoNightUIDB.theme == "tokyonight" then TokyoNightUIDB.theme = "moon" end
         end
-        -- One-time: the modern client blocks addon access to auras in combat, so the themed
-        -- rows would go stale in long fights. Use Blizzard's live buff frame instead.
-        if ns.isModern and not TokyoNightUIDB.migratedAuras then
-            TokyoNightUIDB.migratedAuras = true
-            TokyoNightUIDB.showAuras = false
-        end
-        -- One-time: Blizzard's Cooldown Manager covers this on modern clients.
-        if ns.isModern and not TokyoNightUIDB.migratedCooldowns then
-            TokyoNightUIDB.migratedCooldowns = true
-            TokyoNightUIDB.showCooldownHUD = false
+        -- One-time: Blizzard's Edit Mode owns action bar layout; don't unexpectedly
+        -- dim side bars out of combat unless the user turns combatFade on.
+        if not TokyoNightUIDB.migratedNativeBars then
+            TokyoNightUIDB.migratedNativeBars = true
+            TokyoNightUIDB.combatFade = false
         end
         -- Always start locked; a stale "unlocked" flag would leave drag overlays hidden but active.
         TokyoNightUIDB.locked = true
 
-        ns:ComputeLayout()
         local modules = {
-            "InitChat", "InitUnitFrames", "InitAuras", "InitGroupFrames", "InitNameplates",
-            "InitActionBars", "InitCooldowns", "InitBags", "InitTooltips", "InitHUD", "InitArrange",
+            "InitChat", "InitUnitFrames", "InitGroupFrames", "InitNameplates",
+            "InitActionBars", "InitBags", "InitTooltips", "InitHUD", "InitArrange",
         }
         for _, fn in ipairs(modules) do
             if ns[fn] then
@@ -679,11 +568,6 @@ bootFrame:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "MERCHANT_SHOW" then
         if TokyoNightUIDB.autoSellJunk then ns:SellJunk() end
         if TokyoNightUIDB.autoRepair then AutoRepair() end
-    elseif event == "PLAYER_REGEN_ENABLED" then
-        for frame, keepEvents in pairs(pendingDisable) do
-            pendingDisable[frame] = nil
-            ns:DisableBlizzard(frame, keepEvents)
-        end
     elseif event == "LOOT_READY" then
         if TokyoNightUIDB.fastLoot and GetCVarBool("autoLootDefault") ~= IsModifiedClick("AUTOLOOTTOGGLE") then
             for i = GetNumLootItems(), 1, -1 do
@@ -833,15 +717,12 @@ local function OpenConfigPanel()
         y = y - math.ceil(shown / 2) * 22 - 10
     end
 
-    local classic = not ns.isModern
     Section("layout", {
-        { key = "manageActionBars", label = "action bar cluster" },
-        { key = "arrangeBlizzard", label = "arrange cooldowns & buffs", show = ns.isModern },
+        { key = "arrangeBlizzard", label = "arrange cooldowns & buffs" },
         { key = "showAllInOneBag", label = "all-in-one bag" },
-        { key = "showAuras", label = ns.isModern and "themed buffs (stale in combat)" or "buffs above frames" },
+        { key = "hideMenuAndBags", label = "hide bags & menu bar" },
         { key = "showGroupFrames", label = "themed party & raid" },
-        { key = "showCooldownHUD", label = "cooldown tracker", show = classic },
-        { key = "combatFade", label = "fade bars out of combat", show = classic or not TokyoNightUIDB.manageActionBars },
+        { key = "combatFade", label = "fade bars out of combat" },
     })
     Section("look", {
         { key = "customFonts", label = "jetbrains mono font" },
@@ -853,7 +734,6 @@ local function OpenConfigPanel()
     })
     Section("combat", {
         { key = "autoCompareGear", label = "auto gear compare" },
-        { key = "showSwingTimer", label = "swing timer", show = classic },
         { key = "afkDim", label = "afk screen" },
     })
     Section("quality of life", {
@@ -870,20 +750,16 @@ local function OpenConfigPanel()
     note:SetTextColor(t.textMuted[1], t.textMuted[2], t.textMuted[3])
     y = y - 22
 
-    local unlockBtn = FlatButton(f, "move frames", 98, 22, function() ns:ToggleMoveMode() end)
+    local unlockBtn = FlatButton(f, "move frames", 133, 22, function() ns:ToggleMoveMode() end)
     unlockBtn:SetPoint("TOPLEFT", 14, y)
-    local testBtn = FlatButton(f, "test cast bar", 98, 22, function()
-        if ns.TriggerPreview then ns:TriggerPreview() end
-    end)
-    testBtn:SetPoint("TOPLEFT", 118, y)
-    local resetBtn = FlatButton(f, "reset layout", 98, 22, function()
+    local resetBtn = FlatButton(f, "reset layout", 133, 22, function()
         if InCombatLockdown() then return end
         TokyoNightUIDB.positions = {}
         ReloadUI()
     end)
-    resetBtn:SetPoint("TOPLEFT", 222, y)
-    local reloadBtn = FlatButton(f, "reload", 98, 22, ReloadUI)
-    reloadBtn:SetPoint("TOPLEFT", 326, y)
+    resetBtn:SetPoint("TOPLEFT", 153, y)
+    local reloadBtn = FlatButton(f, "reload", 134, 22, ReloadUI)
+    reloadBtn:SetPoint("TOPLEFT", 292, y)
     reloadBtn:SetBackdropBorderColor(t.accent[1], t.accent[2], t.accent[3], 1)
     reloadBtn.selected = true
 
@@ -897,10 +773,8 @@ SlashCmdList["TOKYONIGHTUI"] = function(msg)
     msg = strtrim(msg or ""):lower()
     if msg == "unlock" or msg == "lock" or msg == "move" then
         ns:ToggleMoveMode()
-    elseif msg == "test" or msg == "preview" then
-        if ns.TriggerPreview then ns:TriggerPreview() end
     elseif msg == "bags" or msg == "bag" then
-        if ns.ToggleBags then ns:ToggleBags() end
+        if ns.ToggleBags then ns:ToggleBags() elseif ToggleAllBags then ToggleAllBags() end
     elseif msg == "inspect" then
         local foci = GetMouseFoci and GetMouseFoci() or { GetMouseFocus and GetMouseFocus() }
         local f = foci and foci[1]

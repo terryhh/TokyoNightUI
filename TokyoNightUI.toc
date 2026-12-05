@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: |cff7aa2f7TokyoNight|r|cffbb9af7UI|r
-## Notes: TokyoNight Moon for WoW: Forever. Lightweight, restyles Blizzard frames, JetBrains Mono, statusline, dual 3x12 bars, Edit Mode support.
+## Notes: TokyoNight Moon for WoW: Forever. Lightweight, restyles Blizzard frames (action bars, unit/party/raid frames, buffs, cooldowns, tooltips, chat), JetBrains Mono, statusline, Edit Mode native.
 ## Author: Terry Hall
 ## Version: @project-version@
 ## SavedVariables: TokyoNightUIDB
@@ -11,11 +11,9 @@
 Core.lua
 Chat.lua
 UnitFrames.lua
-Auras.lua
 GroupFrames.lua
 Nameplates.lua
 ActionBars.lua
-Cooldowns.lua
 Bags.lua
 Tooltips.lua
 HUD.lua

@@ -98,7 +98,6 @@ function ns:InitTooltips()
     end
 
     if TooltipDataProcessor and Enum.TooltipDataType then
-        -- Modern client: OnTooltipSetUnit/Item scripts no longer exist.
         -- Every tooltip: reset the quality border (an item tooltip sets it again below).
         TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes or "ALL", function(tip)
             if tip then
@@ -108,8 +107,5 @@ function ns:InitTooltips()
         end)
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, Safe(OnUnit))
         TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, Safe(OnItem))
-    else
-        GameTooltip:HookScript("OnTooltipSetUnit", Safe(OnUnit))
-        GameTooltip:HookScript("OnTooltipSetItem", Safe(OnItem))
     end
 end

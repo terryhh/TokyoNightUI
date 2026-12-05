@@ -1,152 +1,61 @@
 local _, ns = ...
 
+local function RestylePlayerCastBar(t)
+    local sb = PlayerCastingBarFrame or CastingBarFrame
+    if not sb then return end
+
+    local function ApplyStyle(isChannel)
+        local tex = sb.GetStatusBarTexture and sb:GetStatusBarTexture()
+        if sb.SetStatusBarTexture and (not tex or tex:GetTexture() ~= ns.media.flat) then
+            sb:SetStatusBarTexture(ns.media.flat)
+        end
+        local c = isChannel and t.secondary or t.accent
+        if sb.SetStatusBarColor then
+            sb:SetStatusBarColor(c[1], c[2], c[3])
+        end
+        if sb.Background then
+            sb.Background:SetTexture(ns.media.flat)
+            sb.Background:SetVertexColor(t.bg[1], t.bg[2], t.bg[3], 0.94)
+        end
+        if sb.Border then sb.Border:SetAlpha(0) end
+        if sb.TextBorder then sb.TextBorder:SetAlpha(0) end
+        if sb.BorderShield then
+            if sb.BorderShield.SetDesaturated then sb.BorderShield:SetDesaturated(true) end
+            sb.BorderShield:SetVertexColor(t.textMuted[1], t.textMuted[2], t.textMuted[3], 1)
+        end
+        if sb.Spark then
+            sb.Spark:SetVertexColor(t.cyan[1], t.cyan[2], t.cyan[3], 0.9)
+        end
+        if sb.Text then
+            ns:StyleUnitText(sb.Text, 11)
+        end
+        if sb.Icon and not sb.tokyoIconSkinned then
+            sb.tokyoIconSkinned = true
+            sb.Icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
+        if not sb.tokyoBorder and not InCombatLockdown() then
+            sb.tokyoBorder = ns:AddBorder(sb, t.border)
+        end
+    end
+
+    pcall(ApplyStyle, false)
+
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+    ev:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
+    ev:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
+    if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid("UNIT_SPELLCAST_EMPOWER_START") then
+        pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_EMPOWER_START", "player")
+    end
+    ev:SetScript("OnEvent", function(_, event)
+        pcall(ApplyStyle, event == "UNIT_SPELLCAST_CHANNEL_START")
+    end)
+end
+
 function ns:InitHUD()
     local t = ns:GetTheme()
 
-    -- Replace Blizzard's player cast bar rather than stacking on top of it.
-    ns:DisableBlizzard(PlayerCastingBarFrame or CastingBarFrame)
-
-    local castFrame = CreateFrame("Frame", "TokyoNightCastBar", UIParent, "BackdropTemplate")
-    castFrame:SetSize(ns.layout.castWidth or 260, 20)
-    ns:RestorePosition(castFrame, "CastBar", ns.layout.castBar[1], UIParent, "BOTTOM", ns.layout.castBar[2], ns.layout.castBar[3])
-    ns:ApplyBackdrop(castFrame, t.bg, t.accent)
-    ns:MakeMovable(castFrame, "CastBar", "Player Cast Bar")
-    castFrame:Hide()
-
-    local bar = CreateFrame("StatusBar", nil, castFrame)
-    bar:SetPoint("TOPLEFT", 1, -1)
-    bar:SetPoint("BOTTOMRIGHT", -1, 1)
-    bar:SetStatusBarTexture(ns.media.bar)
-    bar:SetStatusBarColor(t.accent[1], t.accent[2], t.accent[3])
-
-    local spellText = bar:CreateFontString(nil, "OVERLAY")
-    ns:StyleUnitText(spellText, 12)
-    spellText:SetPoint("LEFT", bar, "LEFT", 6, 0)
-    spellText:SetTextColor(t.text[1], t.text[2], t.text[3])
-
-    local timeText = bar:CreateFontString(nil, "OVERLAY")
-    ns:StyleNumberText(timeText, 11)
-    timeText:SetPoint("RIGHT", bar, "RIGHT", -6, 0)
-    timeText:SetTextColor(t.cyan[1], t.cyan[2], t.cyan[3])
-
-    local casting, channeling, previewing = false, false, false
-    local startTime, endTime = 0, 0
-
-    castFrame:SetScript("OnUpdate", function(self)
-        if not casting and not channeling and not previewing then return end
-        local now = GetTime()
-        if now >= endTime then
-            casting, channeling, previewing = false, false, false
-            self:Hide()
-            return
-        end
-        bar:SetValue(channeling and (endTime - now) or (now - startTime))
-        timeText:SetText(string.format("%.1f", endTime - now))
-    end)
-
-    function ns:TriggerPreview()
-        previewing = true
-        casting = false
-        channeling = false
-        startTime = GetTime()
-        endTime = startTime + 4.0
-        bar:SetMinMaxValues(0, 4.0)
-        bar:SetStatusBarColor(t.accent[1], t.accent[2], t.accent[3])
-        spellText:SetText("TokyoNight Cast Preview")
-        castFrame:Show()
-        if ns.unitFrames and ns.unitFrames.target and ns.unitFrames.target.PreviewCast then
-            ns.unitFrames.target.PreviewCast()
-        end
-    end
-
-    local castEvents = CreateFrame("Frame")
-    castEvents:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
-    castEvents:RegisterUnitEvent("UNIT_SPELLCAST_STOP", "player")
-    castEvents:RegisterUnitEvent("UNIT_SPELLCAST_FAILED", "player")
-    castEvents:RegisterUnitEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
-    castEvents:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
-    castEvents:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player")
-    castEvents:RegisterUnitEvent("UNIT_SPELLCAST_DELAYED", "player")
-    castEvents:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_UPDATE", "player")
-    castEvents:SetScript("OnEvent", function(_, event)
-        if event == "UNIT_SPELLCAST_DELAYED" or event == "UNIT_SPELLCAST_CHANNEL_UPDATE" then
-            -- Pushback: re-read the cast window.
-            local infoFn = (event == "UNIT_SPELLCAST_DELAYED") and UnitCastingInfo or UnitChannelInfo
-            local _, _, _, startMS, endMS = infoFn("player")
-            if startMS and endMS then
-                startTime, endTime = startMS / 1000, endMS / 1000
-                bar:SetMinMaxValues(0, endTime - startTime)
-            end
-        elseif event == "UNIT_SPELLCAST_START" then
-            local name, _, _, startMS, endMS = UnitCastingInfo("player")
-            if name and startMS and endMS then
-                casting, channeling, previewing = true, false, false
-                startTime, endTime = startMS / 1000, endMS / 1000
-                bar:SetMinMaxValues(0, endTime - startTime)
-                bar:SetStatusBarColor(t.accent[1], t.accent[2], t.accent[3])
-                spellText:SetText(name)
-                castFrame:Show()
-            end
-        elseif event == "UNIT_SPELLCAST_CHANNEL_START" then
-            local name, _, _, startMS, endMS = UnitChannelInfo("player")
-            if name and startMS and endMS then
-                casting, channeling, previewing = false, true, false
-                startTime, endTime = startMS / 1000, endMS / 1000
-                bar:SetMinMaxValues(0, endTime - startTime)
-                bar:SetStatusBarColor(t.secondary[1], t.secondary[2], t.secondary[3])
-                spellText:SetText(name)
-                castFrame:Show()
-            end
-        else
-            casting, channeling = false, false
-            if not previewing then castFrame:Hide() end
-        end
-    end)
-
-    local swingFrame = CreateFrame("Frame", "TokyoNightSwingBar", UIParent, "BackdropTemplate")
-    swingFrame:SetSize(256, 6)
-    ns:RestorePosition(swingFrame, "SwingBar", "TOP", castFrame, "BOTTOM", 0, -4)
-    ns:ApplyBackdrop(swingFrame)
-    swingFrame:Hide()
-
-    local swingBar = CreateFrame("StatusBar", nil, swingFrame)
-    swingBar:SetPoint("TOPLEFT", 1, -1)
-    swingBar:SetPoint("BOTTOMRIGHT", -1, 1)
-    swingBar:SetStatusBarTexture(ns.media.bar)
-    swingBar:SetStatusBarColor(t.cyan[1], t.cyan[2], t.cyan[3])
-
-    local swingStart, swingEnd = 0, 0
-    swingFrame:SetScript("OnUpdate", function(self)
-        local now = GetTime()
-        if now >= swingEnd then
-            self:Hide()
-            return
-        end
-        swingBar:SetValue(now - swingStart)
-    end)
-
-    -- The modern client doesn't give addons the combat log, so the swing timer is classic-only.
-    if TokyoNightUIDB.showSwingTimer and not ns.isModern then
-        local playerGUID = UnitGUID("player")
-        local swingEv = CreateFrame("Frame")
-        swingEv:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
-        swingEv:SetScript("OnEvent", function()
-            local _, subEvent, _, sourceGUID = CombatLogGetCurrentEventInfo()
-            if sourceGUID ~= playerGUID then return end
-            local speed
-            if subEvent == "SWING_DAMAGE" or subEvent == "SWING_MISSED" then
-                speed = UnitAttackSpeed("player")
-            elseif subEvent == "RANGE_DAMAGE" or subEvent == "RANGE_MISSED" then
-                speed = UnitRangedDamage("player")
-            end
-            if speed and speed > 0 then
-                swingStart = GetTime()
-                swingEnd = swingStart + speed
-                swingBar:SetMinMaxValues(0, speed)
-                swingFrame:Show()
-            end
-        end)
-    end
+    RestylePlayerCastBar(t)
 
     -- Statusline, lualine-style: one soft coloured segment (zone) and quiet segments
     -- for the rest. The zone segment turns red/yellow in hostile/contested areas.
@@ -241,7 +150,7 @@ function ns:InitHUD()
         -- Tell other addons (e.g. LibDBIcon) the minimap is square.
         function GetMinimapShape() return "SQUARE" end
 
-        -- Modern header (zone name + clock): keep Blizzard's buttons, swap the gold art
+        -- Minimap header (zone name + clock): keep Blizzard's buttons, swap the gold art
         -- for a flat themed strip and the TokyoNight font.
         local header = MinimapCluster and MinimapCluster.BorderTop
         if header then
@@ -269,14 +178,11 @@ function ns:InitHUD()
         mmBorder:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1))
         ns:ApplyBackdrop(mmBorder, { 0, 0, 0, 0 }, t.border)
 
-        -- The minimap strip replaces Blizzard's full-width XP bar.
-        if MainStatusTrackingBarContainer then
-            ns:KeepHidden(MainStatusTrackingBarContainer) -- modern client (Edit Mode frame: don't move it)
-        else
-            ns:DisableBlizzard(MainMenuExpBar) -- classic client
-        end
+        -- The compact minimap strip replaces Blizzard's full-width XP/status bars (kept
+        -- hidden without moving them so Edit Mode stays untainted).
+        ns:KeepHidden(MainStatusTrackingBarContainer)
+        ns:KeepHidden(SecondaryStatusTrackingBarContainer)
 
-        -- Sits below the minimap's coordinate readout instead of covering it.
         local xpHolder = CreateFrame("Frame", "TokyoNightXPBar", Minimap, "BackdropTemplate")
         xpHolder:SetWidth(Minimap:GetWidth() + 2)
         ns:RestorePosition(xpHolder, "XPBar", "TOP", mmBorder, "BOTTOM", 0, -20)

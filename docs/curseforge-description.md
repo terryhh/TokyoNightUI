@@ -13,44 +13,41 @@ Flat tiles with 1px borders, JetBrains Mono everywhere, a lualine-style statusli
 - Class and power colours from the Moon palette
 - **Statusline** at the top: zone (green friendly, red hostile, yellow contested, teal sanctuary), coordinates, FPS, latency and gold
 
-## Layout
+## Blizzard frames, restyled (native Edit Mode & always live in combat)
 
-The default layout, which you can change freely in Edit Mode:
-
-- Two **3×12 action bar sets** side by side at the bottom: bars 1–3 on the left, bars 4–6 on the right. Keybinds and paging are unchanged.
-- **Player and target frames** above them, lined up with the bar sets, with pet and target-of-target rows, plus a **focus frame**
-- **Cast bars** between the player and target frames, with the target's on top so interrupts are easy to spot
-- **Your buffs and debuffs** top centre, larger than default
-- **Shift+click** any unit frame to set focus
-
-## Blizzard frames, restyled (always live in combat)
-
+- **Action bars, pet, stance, bag bar and micro menu:** flat Moon slots, square icons, compact mono keybinds, gryphons and slot dividers stripped — positioned, sized and dragged natively in Edit Mode
+- **Player, target, focus, pet and target-of-target frames:** native Blizzard unit frames restyled in TokyoNight Moon, keeping live combat buffs/debuffs, cast bars, class resources and Edit Mode intact
+- **Cast bars:** native Blizzard cast bars restyled flat in TokyoNight Moon
 - **Party and raid frames:** debuffs, dispels, absorbs, heal prediction, private auras, range, role and aggro all stay live
-- **Cooldown Manager**, **swing timers**, **pet and stance bars**, **action buttons**, **tooltips**, **chat**, **nameplates** and the **minimap header**
+- **Buffs and debuffs:** native frames tucked top centre under the statusline (until you move them in Edit Mode), always live in combat
+- **Swing timers & Cooldown Manager:** slim 12px flat Moon swing timer bars (main hand / off hand / ranged) and square Moon cooldown icons
+- **Tooltips, chat, nameplates and the minimap header**
 
 ## Quality of life
 
-- **Dock** with a bag button (free slots) and the game menu
-- Bag window with search, sort, sell junk and your equipped bags
+- Compact **dock** at the bottom right: bag button (free slots) and a menu button that toggles Blizzard's micro menu
+- Flat TokyoNight **all-in-one bag window** (including Reagent Bag) with search, sort, sell junk and drag-and-drop
+- Compact **XP bar** under the minimap with rested XP fill and hover tooltip
 - Item level and automatic gear comparison on tooltips
 - Short chat channel tags (**[G]**, **[P]**, **[2. Trade]**) and timestamps
-- Auto-sell greys, auto-repair (guild bank first), fast loot, XP bar under the minimap
+- Auto-sell greys (including Reagent Bag), auto-repair (guild bank first), fast loot, AFK screen
 
 ---
 
 ## Getting started
 
-1. Install, then **restart the game** so the bundled font loads.
+1. Install, then **restart the game** so the bundled JetBrains Mono font loads.
 2. In **Edit Mode**, open Party Frames and tick **Use Raid-Style Party Frames**.
-3. Place the Cooldown Manager, Swing Timer and Pet Bar where you like.
+3. Place your Action Bars, Unit Frames, Cast Bar, Cooldown Manager, Swing Timers and Buffs/Debuffs where you like in Edit Mode.
 
-**Moving things:** open Edit Mode. Every TokyoNightUI element shows a blue box next to Blizzard's, snapping to an 8px grid. `/tnui reset` returns to the default layout.
+**Moving things:** open Edit Mode. All Blizzard elements move and scale natively, and TokyoNightUI's own elements (statusline, dock, minimap XP bar) show blue drag boxes (8px grid snap) alongside them. `/tnui reset` restores saved TokyoNightUI positions.
 
 | Command | What it does |
 | :--- | :--- |
 | `/tnui` | Control Center (theme and module toggles) |
-| `/tnui unlock` | Move boxes without opening Edit Mode |
-| `/tnui reset` | Restore the default layout |
+| `/tnui unlock` | Toggle TokyoNightUI move boxes without opening Edit Mode |
+| `/tnui bags` | Toggle the bag window |
+| `/tnui reset` | Restore saved TokyoNightUI positions |
 | `/tnui inspect` | Name the frame under your mouse (for bug reports) |
 | `/tnui version` | Show the installed version |
 
@@ -58,7 +55,7 @@ The default layout, which you can change freely in Edit Mode:
 
 ## Compatibility
 
-Built for **World of Warcraft: Forever** (Interface 16001). If another addon replaces the same frames (action bars, unit frames, bags), turn off the matching module in `/tnui`, or turn off the other addon.
+Built exclusively for **World of Warcraft: Forever** (Interface 16001). Because TokyoNightUI restyles Blizzard's native frames in place, Edit Mode, live combat auras, and drag-and-drop work natively. If another addon replaces the same frames, turn off the matching module in `/tnui` or the other addon.
 
 ## Feedback & source
 

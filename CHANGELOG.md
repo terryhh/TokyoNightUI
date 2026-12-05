@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.4.0
+
+### Fixed
+- Items can now be dragged around inside the TokyoNight all-in-one bag window (removed `BackdropTemplate` from `ContainerFrameItemButtonTemplate` so `OnLoad` registers drag/clicks, added `GetBagID`/`SetBagID`, and desaturated locked slots while dragging).
+- Clicking **Sort** in the bag window no longer causes severe lag: `ITEM_LOCK_CHANGED` updates only the single affected slot, bag refreshes coalesce to once per frame, and unchanged slot buttons skip `Hide`/`SetParent`/`SetPoint` layout thrashing.
+- Gold slot dividers on Bar 1 (`MainActionBar` divider pools) are now hidden cleanly alongside the rest of Blizzard's bar chrome, including after layout updates.
+- `DebuffFrame` no longer floats down toward the centre of the screen: it now positions directly beneath the actual visible buff icons instead of `BuffFrame`'s full multi-row Edit Mode box height.
+- Target and Focus name bars no longer overflow past the left edge of the unit frame.
+
+### Changed
+- **WoW: Forever only — native Blizzard frames restyled in place:** removed all legacy Classic 1.x fallback code (`Auras.lua`, `Cooldowns.lua`, custom unit frames, custom cast bar, and action bar reparenting). Action bars, unit frames, cast bars, party/raid frames, buffs/debuffs, swing timers, Cooldown Manager, chat, tooltips, nameplates and minimap are all restyled in place so Edit Mode owns layout natively and combat data stays live. Kept the compact minimap XP bar (with rested XP), bottom-right bag/menu dock, and flat TokyoNight all-in-one bag window (with Reagent Bag support and flat Moon buttons).
+- **Cleaner default hiding:** Blizzard's bag bar, micro menu, full-width XP/status tracking bars (`MainStatusTrackingBarContainer` & `SecondaryStatusTrackingBarContainer`), and chat corner buttons (`ChatFrameMenuButton`, `ChatFrameChannelButton`, `QuickJoinToastButton`) stay hidden by default while remaining visible and untainted in Edit Mode (toggle bags & menu bar in `/tnui`).
+- **Slimmed & reskinned swing timers:** Blizzard's main hand, off hand and ranged swing timer bars are stripped of bulky chrome, slimmed to 12px with a 1px Moon border, colour-coded (blue / purple / cyan), and styled in JetBrains Mono while remaining Edit Mode frames.
+- **Richer TokyoNight Moon palette:** deepened the Moon navy/indigo panel and border colours (and raised chat backdrop opacity) so action bars and chat read unmistakably Moon blue over world lighting.
+- **Action bar & QoL polish:** widened and abbreviated hotkey labels (`S-`, `C-`, `A-`, `M4`, `N1`, etc.), styled action button cooldown timers in JetBrains Mono, included the Reagent Bag (bag 5) in auto-sell junk, defaulted side-bar combat fade off (opt-in in `/tnui`), and skipped mouseover polling when combat fade is off.
+
 ## v2.3.1
 
 ### Fixed

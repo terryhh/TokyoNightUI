@@ -119,14 +119,15 @@ local function StyleChatFrame(chatFrame)
     if btnFrame then
         ns:KeepHidden(btnFrame)
     end
-    if ChatFrameMenuButton then ChatFrameMenuButton:Hide() end
-    if QuickJoinToastButton then QuickJoinToastButton:Hide() end
+    ns:KeepHidden(ChatFrameMenuButton)
+    ns:KeepHidden(ChatFrameChannelButton)
+    ns:KeepHidden(QuickJoinToastButton)
 
     local bg = CreateFrame("Frame", nil, chatFrame, "BackdropTemplate")
     bg:SetPoint("TOPLEFT", chatFrame, "TOPLEFT", -6, 6)
     bg:SetPoint("BOTTOMRIGHT", chatFrame, "BOTTOMRIGHT", 6, -6)
     bg:SetFrameLevel(math.max(0, chatFrame:GetFrameLevel() - 1))
-    ns:ApplyBackdrop(bg, { t.bg[1], t.bg[2], t.bg[3], 0.78 }, t.border)
+    ns:ApplyBackdrop(bg, { t.bg[1], t.bg[2], t.bg[3], 0.88 }, t.border)
     chatFrame.tokyoBackdrop = bg
 
     local tab = _G[name .. "Tab"]

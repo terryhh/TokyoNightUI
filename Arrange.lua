@@ -83,39 +83,93 @@ local function SkinChildren(container)
     end
 end
 
--- Slim flat bars for Blizzard's swing timer.
-local function SkinBars(frame, depth)
-    if not frame or depth > 3 then return end
-    if frame:IsObjectType("StatusBar") and not frame.tokyoBarSkinned then
-        frame.tokyoBarSkinned = true
+-- Slim, flat TokyoNight bars for Blizzard's native swing timers (main hand, off hand,
+-- ranged). Edit Mode still owns their position and scale; we strip Blizzard's bulky
+-- chrome, slim the bar height, apply a 1px Moon border, and use compact JetBrains Mono.
+local SWING_HEIGHT = 12
+local SWING_MAX_WIDTH = 180
+
+local function SwingColor(root)
+    local name = ((root.GetName and root:GetName()) or root.systemNameString or ""):lower()
+    if name:find("ranged") or name:find("wand") or name:find("shoot") then
+        return t.cyan
+    elseif name:find("off") then
+        return t.secondary
+    end
+    return t.accent
+end
+
+local function SkinSwingBar(root, frame, depth, color)
+    if not frame or depth > 4 then return end
+    -- Never touch Blizzard's Edit Mode selection box or our own backdrop frame.
+    if frame == root.Selection or frame == root.tokyoBg then return end
+
+    if frame:IsObjectType("StatusBar") then
         local fill = frame:GetStatusBarTexture()
-        for _, r in ipairs({ frame:GetRegions() }) do
-            if r:IsObjectType("Texture") and r ~= fill then r:SetAlpha(0) end
+        if not fill or fill:GetTexture() ~= ns.media.flat then
+            frame:SetStatusBarTexture(ns.media.flat)
+            fill = frame:GetStatusBarTexture()
         end
-        frame:SetStatusBarTexture(ns.media.flat)
-        frame:SetStatusBarColor(t.accent[1], t.accent[2], t.accent[3])
-        -- Readable labels and times in the theme font.
-        for _, fs in ipairs({ frame:GetRegions() }) do
-            if fs:IsObjectType("FontString") then
-                local _, size = fs:GetFont()
-                fs:SetFont(ns.media.mono, math.max(size or 11, 11), "OUTLINE")
-                fs:SetTextColor(t.text[1], t.text[2], t.text[3])
+        frame:SetStatusBarColor(color[1], color[2], color[3])
+
+        for _, r in ipairs({ frame:GetRegions() }) do
+            if r:IsObjectType("Texture") and r ~= fill then
+                r:SetAlpha(0)
+            elseif r:IsObjectType("FontString") then
+                r:SetFont(ns.media.mono, 10, "OUTLINE")
+                r:SetShadowOffset(1, -1)
+                r:SetShadowColor(0, 0, 0, 0.9)
+                r:SetTextColor(t.text[1], t.text[2], t.text[3])
             end
         end
-        local bg = BorderFrame(frame, 1)
-        bg:SetBackdropColor(t.bg[1], t.bg[2], t.bg[3], 0.9)
-    end
-    for _, r in ipairs({ frame:GetRegions() }) do
-        if r:IsObjectType("Texture") and LooksLikeArt(r) then
-            r:SetAlpha(0)
-        elseif r:IsObjectType("FontString") and not r.tokyoFont then
-            r.tokyoFont = true
-            local _, size = r:GetFont()
-            r:SetFont(ns.media.mono, math.max(size or 11, 11), "OUTLINE")
-            r:SetTextColor(t.text[1], t.text[2], t.text[3])
+
+        if not InCombatLockdown() then
+            local h = frame:GetHeight()
+            if h and h > SWING_HEIGHT + 1 then frame:SetHeight(SWING_HEIGHT) end
+            local w = frame:GetWidth()
+            if w and w > SWING_MAX_WIDTH + 1 then frame:SetWidth(SWING_MAX_WIDTH) end
+        end
+
+        if not frame.tokyoBg then
+            ns:ApplyBackdrop(frame, t.bg, t.border)
+        end
+        if frame.tokyoBg then
+            frame.tokyoBg:SetFrameLevel(math.max(0, frame:GetFrameLevel() - 1))
+        end
+    else
+        local icon = frame.Icon or frame.icon
+        for _, r in ipairs({ frame:GetRegions() }) do
+            if r:IsObjectType("Texture") then
+                if r == icon then
+                    r:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+                else
+                    r:SetAlpha(0)
+                end
+            elseif r:IsObjectType("FontString") then
+                r:SetFont(ns.media.mono, 10, "OUTLINE")
+                r:SetShadowOffset(1, -1)
+                r:SetShadowColor(0, 0, 0, 0.9)
+                r:SetTextColor(t.text[1], t.text[2], t.text[3])
+            end
         end
     end
-    for _, child in ipairs({ frame:GetChildren() }) do SkinBars(child, depth + 1) end
+
+    for _, child in ipairs({ frame:GetChildren() }) do
+        if child ~= frame.tokyoBg then
+            SkinSwingBar(root, child, depth + 1, color)
+        end
+    end
+end
+
+local function RestyleSwingTimer(sw)
+    if not sw then return end
+    if not InCombatLockdown() then
+        local h = sw:GetHeight()
+        if h and h > SWING_HEIGHT + 2 then sw:SetHeight(SWING_HEIGHT) end
+        local w = sw:GetWidth()
+        if w and w > SWING_MAX_WIDTH + 2 then sw:SetWidth(SWING_MAX_WIDTH) end
+    end
+    SkinSwingBar(sw, sw, 0, SwingColor(sw))
 end
 
 -- Fit a frame into a box and anchor it, touching it only on change. `scale` sets a
@@ -139,33 +193,46 @@ local function Place(frame, point, rel, relPoint, x, y, maxW, maxH, scale)
 end
 
 -- Every swing timer frame (main hand, ranged, off hand are separate Edit Mode frames).
+local function LooksLikeSwingName(name)
+    if type(name) ~= "string" then return false end
+    local l = name:lower()
+    if l:find("tokyonight") then return false end
+    if l:find("swing") then return true end
+    return (l:find("mainhand") or l:find("main hand") or l:find("offhand") or l:find("off hand") or l:find("ranged"))
+        and (l:find("timer") or l:find("bar"))
+end
+
 local function FindSwingTimers()
-    local found = {}
-    local systems = EditModeManagerFrame and EditModeManagerFrame.registeredSystemFrames
-    if not systems then return found end
-    local swingEnum
-    if Enum and Enum.EditModeSystem then
-        for k, v in pairs(Enum.EditModeSystem) do
-            if type(k) == "string" and k:lower():find("swing") then swingEnum = v end
-        end
-    end
-    for _, f in ipairs(systems) do
-        local name = (f.GetName and f:GetName()) or f.systemNameString or ""
-        if (swingEnum and f.system == swingEnum) or (type(name) == "string" and name:lower():find("swing")) then
+    local found, seen = {}, {}
+    local function Add(f)
+        if f and not seen[f] then
+            seen[f] = true
             table.insert(found, f)
         end
     end
-    -- Fallback (one-time scan): top-level frames named like a swing timer that Edit Mode
-    -- didn't list separately (e.g. the ranged bar).
-    local seen = {}
-    for _, f in ipairs(found) do seen[f] = true end
+
+    local systems = EditModeManagerFrame and EditModeManagerFrame.registeredSystemFrames
+    if systems then
+        local swingEnum
+        if Enum and Enum.EditModeSystem then
+            for k, v in pairs(Enum.EditModeSystem) do
+                if type(k) == "string" and k:lower():find("swing") then swingEnum = v end
+            end
+        end
+        for _, f in ipairs(systems) do
+            local name = (f.GetName and f:GetName()) or f.systemNameString or ""
+            if (swingEnum and f.system == swingEnum) or LooksLikeSwingName(name) or LooksLikeSwingName(f.systemNameString) then
+                Add(f)
+            end
+        end
+    end
+
+    -- Fallback scan: top-level frames named like a swing timer that Edit Mode didn't list.
     for name, v in pairs(_G) do
-        if type(name) == "string" and name:find("Swing") and not name:find("TokyoNight")
-            and type(v) == "table" and v.IsObjectType and not seen[v] then
+        if LooksLikeSwingName(name) and type(v) == "table" and v.IsObjectType and not seen[v] then
             local ok, isFrame = pcall(v.IsObjectType, v, "Frame")
             if ok and isFrame and v:GetParent() == UIParent then
-                seen[v] = true
-                table.insert(found, v)
+                Add(v)
             end
         end
     end
@@ -200,12 +267,44 @@ local function CentredX(frame)
     return current - IconsCentreOffset(frame)
 end
 
+-- Actual distance from UIParent TOP to the bottom of the lowest visible aura icon
+-- (including its timer text). BuffFrame's own height is its full multi-row Edit Mode
+-- box, which would otherwise push DebuffFrame way down toward the centre of the screen.
+local function IconsBottomOffset(frame)
+    if not frame or not frame:IsShown() then return nil end
+    local uiTop = UIParent:GetTop()
+    if not uiTop then return nil end
+    local container = frame.AuraContainer or frame
+    local uiScale = UIParent:GetEffectiveScale()
+    local minB
+    for _, c in ipairs({ container:GetChildren() }) do
+        if c:IsShown() and (c.Icon or c.icon) then
+            local k = c:GetEffectiveScale() / uiScale
+            local b = c:GetBottom()
+            if b then
+                b = b * k
+                minB = minB and math.min(minB, b) or b
+            end
+            local dur = c.Duration or c.duration
+            if dur and dur:IsShown() then
+                local db = dur:GetBottom()
+                if db then
+                    db = db * k
+                    minB = minB and math.min(minB, db) or db
+                end
+            end
+        end
+    end
+    if not minB then return nil end
+    return uiTop - minB
+end
+
 function ns:InitArrange()
-    if not ns.isModern or not TokyoNightUIDB.arrangeBlizzard then return end
+    if not TokyoNightUIDB.arrangeBlizzard then return end
     t = ns:GetTheme()
     G = ns.GAP
-    local L = ns.layout
     local swings = FindSwingTimers()
+    local rescannedSwings = false
     -- Buffs live in one place (top centre); Blizzard's tracked-buff rows would repeat them.
     ns:KeepHidden(BuffIconCooldownViewer)
     ns:KeepHidden(BuffBarCooldownViewer)
@@ -213,11 +312,16 @@ function ns:InitArrange()
     local function Tick()
         if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
 
+        if not rescannedSwings or #swings == 0 then
+            swings = FindSwingTimers()
+            if #swings > 0 then rescannedSwings = true end
+        end
+
         -- Cooldown Manager rows: restyled only. You place and size them in Edit Mode.
         -- Swing timers: restyled only. You place and size them in Edit Mode.
 
-        -- Top centre, under the statusline: your buffs (larger), debuffs on you below them.
-        local topY = -(L.buffsTop or 32)
+        -- Top centre, under the statusline: your buffs, with debuffs tucked right below them.
+        local topY = -(ns.BUFFS_TOP or 32)
         -- Only while they're still at Blizzard's default spot: once you move them in Edit
         -- Mode, they're yours and we leave them alone.
         local function AtDefault(f)
@@ -228,9 +332,13 @@ function ns:InitArrange()
         if BuffFrame and BuffFrame:IsShown() and AtDefault(BuffFrame) then
             Place(BuffFrame, "TOP", UIParent, "TOP", CentredX(BuffFrame), topY, 640, nil, 1.2)
         end
-        if BuffFrame and DebuffFrame and DebuffFrame:IsShown() and AtDefault(DebuffFrame) then
-            local bh = BuffFrame:IsShown() and (BuffFrame:GetHeight() or 0) * BuffFrame:GetScale() or 0
-            Place(DebuffFrame, "TOP", UIParent, "TOP", CentredX(DebuffFrame), topY - bh - 2 * G, 640, nil, 1.2)
+        if DebuffFrame and DebuffFrame:IsShown() and AtDefault(DebuffFrame) then
+            local debuffY = topY
+            if BuffFrame and BuffFrame:IsShown() and AtDefault(BuffFrame) then
+                local bottom = IconsBottomOffset(BuffFrame)
+                if bottom then debuffY = -(bottom + 2 * G) end
+            end
+            Place(DebuffFrame, "TOP", UIParent, "TOP", CentredX(DebuffFrame), debuffY, 640, nil, 1.2)
         end
 
         -- Theme new icons as Blizzard creates them.
@@ -239,7 +347,7 @@ function ns:InitArrange()
         end
         SkinChildren(BuffFrame and (BuffFrame.AuraContainer or BuffFrame))
         SkinChildren(DebuffFrame and (DebuffFrame.AuraContainer or DebuffFrame))
-        for _, sw in ipairs(swings) do pcall(SkinBars, sw, 0) end
+        for _, sw in ipairs(swings) do pcall(RestyleSwingTimer, sw) end
     end
 
     local driver = CreateFrame("Frame")

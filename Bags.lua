@@ -1,5 +1,21 @@
 local _, ns = ...
 
+local function FlatButton(parent, text, width, height, onClick)
+    local t = ns:GetTheme()
+    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    b:SetSize(width, height or 22)
+    ns:ApplyBackdrop(b, t.highlight, t.border)
+    local fs = b:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(ns.media.mono, 11, "")
+    fs:SetPoint("CENTER")
+    fs:SetText(text)
+    fs:SetTextColor(t.text[1], t.text[2], t.text[3])
+    b:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(t.accent[1], t.accent[2], t.accent[3], 1) end)
+    b:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1) end)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
 function ns:InitBags()
     if not TokyoNightUIDB.showAllInOneBag then return end
     local t = ns:GetTheme()
@@ -7,6 +23,7 @@ function ns:InitBags()
     local COLS = 10
     local SLOT_SIZE = 34
     local GAP = 4
+    local MAX_BAG = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or 5
 
     local bagWin = CreateFrame("Frame", "TokyoNightBagWindow", UIParent, "BackdropTemplate")
     bagWin:SetSize((COLS * (SLOT_SIZE + GAP)) + 20, 360)
@@ -26,125 +43,146 @@ function ns:InitBags()
     ns:CloseOnEscape(bagWin)
 
     local title = bagWin:CreateFontString(nil, "OVERLAY")
-    title:SetFont(ns.media.font, 13, "OUTLINE")
+    title:SetFont(ns.media.mono, 13, "OUTLINE")
     title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText("|cff7aa2f7Inventory|r")
+    title:SetText("|cff82aaffInventory|r")
 
     local slotCounter = bagWin:CreateFontString(nil, "OVERLAY")
-    slotCounter:SetFont(ns.media.font, 11, "")
+    slotCounter:SetFont(ns.media.mono, 11, "")
     slotCounter:SetPoint("LEFT", title, "RIGHT", 8, 0)
     slotCounter:SetTextColor(t.textMuted[1], t.textMuted[2], t.textMuted[3])
 
-    local closeBtn = CreateFrame("Button", nil, bagWin, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", -2, -2)
-    closeBtn:SetScript("OnClick", function() bagWin:Hide() end)
+    local closeBtn = FlatButton(bagWin, "x", 22, 22, function() bagWin:Hide() end)
+    closeBtn:SetPoint("TOPRIGHT", -6, -6)
 
     local searchBox = CreateFrame("EditBox", "TokyoNightBagSearch", bagWin, "BackdropTemplate")
-    searchBox:SetSize(210, 22)
+    searchBox:SetSize(218, 22)
     searchBox:SetPoint("TOPLEFT", 12, -32)
-    searchBox:SetFont(ns.media.font, 11, "")
+    searchBox:SetFont(ns.media.mono, 11, "")
     searchBox:SetTextColor(t.text[1], t.text[2], t.text[3])
     searchBox:SetAutoFocus(false)
     searchBox:SetTextInsets(6, 6, 0, 0)
     ns:ApplyBackdrop(searchBox, t.bgAlt, t.border)
 
     local placeholder = searchBox:CreateFontString(nil, "OVERLAY")
-    placeholder:SetFont(ns.media.font, 11, "")
+    placeholder:SetFont(ns.media.mono, 11, "")
     placeholder:SetPoint("LEFT", 6, 0)
     placeholder:SetText("Search items...")
     placeholder:SetTextColor(t.textMuted[1], t.textMuted[2], t.textMuted[3])
 
-    local sortBtn = CreateFrame("Button", nil, bagWin, "UIPanelButtonTemplate")
-    sortBtn:SetSize(64, 22)
-    sortBtn:SetPoint("LEFT", searchBox, "RIGHT", 6, 0)
-    sortBtn:SetText("Sort")
-    sortBtn:SetScript("OnClick", function()
+    local sortBtn = FlatButton(bagWin, "Sort", 62, 22, function()
         if C_Container and C_Container.SortBags then
             C_Container.SortBags()
         elseif SortBags then
             SortBags()
         end
     end)
+    sortBtn:SetPoint("LEFT", searchBox, "RIGHT", 6, 0)
 
-    local junkBtn = CreateFrame("Button", nil, bagWin, "UIPanelButtonTemplate")
-    junkBtn:SetSize(74, 22)
-    junkBtn:SetPoint("LEFT", sortBtn, "RIGHT", 4, 0)
-    junkBtn:SetText("Sell Junk")
-    junkBtn:SetScript("OnClick", function()
+    local junkBtn = FlatButton(bagWin, "Sell Junk", 82, 22, function()
         if not MerchantFrame or not MerchantFrame:IsShown() then
-            print("|cff7aa2f7TokyoNightUI:|r Open a vendor window first to sell grey items.")
+            ns:Print("Open a vendor window first to sell grey items.")
             return
         end
         ns:SellJunk()
     end)
+    junkBtn:SetPoint("LEFT", sortBtn, "RIGHT", 4, 0)
 
     local goldText = bagWin:CreateFontString(nil, "OVERLAY")
-    goldText:SetFont(ns.media.font, 11, "OUTLINE")
+    goldText:SetFont(ns.media.mono, 11, "OUTLINE")
     goldText:SetPoint("BOTTOMRIGHT", -12, 10)
     goldText:SetTextColor(t.amber[1], t.amber[2], t.amber[3])
 
     local bagParents = {}
-    for b = 0, 4 do
+    for b = 0, MAX_BAG do
         local p = CreateFrame("Frame", "TokyoNightBagParent" .. b, bagWin)
         p:SetID(b)
+        p.GetBagID = function(self) return self:GetID() end
         bagParents[b] = p
     end
 
     local itemButtons = {}
-    local filterBag -- set by clicking a bag slot in the header: highlights that bag's items
+    local slotMap = {} -- ["bag:slot"] -> btn, for O(1) ITEM_LOCK_CHANGED updates
+    local filterBag
+    local lastRows
 
     local function RefreshBags()
         if not bagWin:IsShown() then return end
         local query = strtrim(searchBox:GetText() or ""):lower()
         placeholder:SetShown(query == "")
 
-        for _, btn in ipairs(itemButtons) do
-            btn:Hide()
-        end
-
+        wipe(slotMap)
         local idx = 0
         local freeSlots, totalSlots = 0, 0
 
-        for bag = 0, 4 do
+        for bag = 0, MAX_BAG do
             local numSlots = (C_Container and C_Container.GetContainerNumSlots(bag)) or 0
             totalSlots = totalSlots + numSlots
             for slot = 1, numSlots do
                 idx = idx + 1
                 local btn = itemButtons[idx]
                 if not btn then
-                    btn = CreateFrame("ItemButton", "TokyoNightBagItem" .. idx, bagParents[bag], "ContainerFrameItemButtonTemplate,BackdropTemplate")
+                    -- Never mix BackdropTemplate here: its OnLoad overwrites
+                    -- ContainerFrameItemButtonTemplate's OnLoad, which registers drag/clicks.
+                    btn = CreateFrame("ItemButton", "TokyoNightBagItem" .. idx, bagParents[bag], "ContainerFrameItemButtonTemplate")
                     btn:SetSize(SLOT_SIZE, SLOT_SIZE)
+                    btn:RegisterForDrag("LeftButton")
+                    btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
                     ns:ApplyBackdrop(btn, t.bgAlt, t.border)
-                    local icon = btn.icon or _G[btn:GetName() .. "IconTexture"]
+                    local icon = btn.icon or btn.Icon or _G[btn:GetName() .. "IconTexture"]
                     if icon then
+                        if icon.GetNumMaskTextures and icon.RemoveMaskTexture then
+                            for i = icon:GetNumMaskTextures(), 1, -1 do
+                                local m = icon:GetMaskTexture(i)
+                                if m then icon:RemoveMaskTexture(m) end
+                            end
+                        end
                         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
                         icon:ClearAllPoints()
                         icon:SetPoint("TOPLEFT", 1, -1)
                         icon:SetPoint("BOTTOMRIGHT", -1, 1)
                     end
-                    if btn.NormalTexture then btn.NormalTexture:SetAlpha(0) end
-                    -- Blizzard's "new item" glow is oversized for these slots; hide it.
+                    local normal = btn.NormalTexture or (btn.GetNormalTexture and btn:GetNormalTexture())
+                    if normal then normal:SetAlpha(0) end
+                    if btn.SlotBackground then btn.SlotBackground:SetAlpha(0) end
+                    if btn.IconBorder then btn.IconBorder:SetAlpha(0) end
                     if btn.NewItemTexture then btn.NewItemTexture:SetAlpha(0) end
                     if btn.BattlepayItemTexture then btn.BattlepayItemTexture:SetAlpha(0) end
                     if btn.flashAnim then btn.flashAnim:Stop() end
                     if btn.newitemglowAnim then btn.newitemglowAnim:Stop() end
+                    local count = btn.Count or _G[btn:GetName() .. "Count"]
+                    if count then count:SetFont(ns.media.mono, 10, "OUTLINE") end
                     itemButtons[idx] = btn
                 end
 
-                btn:SetParent(bagParents[bag])
-                btn:SetID(slot)
-                btn:ClearAllPoints()
-                local col = (idx - 1) % COLS
-                local row = math.floor((idx - 1) / COLS)
-                btn:SetPoint("TOPLEFT", bagWin, "TOPLEFT", 12 + (col * (SLOT_SIZE + GAP)), -62 - (row * (SLOT_SIZE + GAP)))
+                if btn.tokyoBag ~= bag then
+                    btn.tokyoBag = bag
+                    btn:SetParent(bagParents[bag])
+                    if btn.SetBagID then btn:SetBagID(bag) else btn.bagID = bag end
+                    if btn.tokyoBg then btn.tokyoBg:SetFrameLevel(math.max(0, btn:GetFrameLevel() - 1)) end
+                end
+                if btn.tokyoSlot ~= slot then
+                    btn.tokyoSlot = slot
+                    btn:SetID(slot)
+                end
+                if btn.tokyoIdx ~= idx then
+                    btn.tokyoIdx = idx
+                    btn:ClearAllPoints()
+                    local col = (idx - 1) % COLS
+                    local row = math.floor((idx - 1) / COLS)
+                    btn:SetPoint("TOPLEFT", bagWin, "TOPLEFT", 12 + (col * (SLOT_SIZE + GAP)), -62 - (row * (SLOT_SIZE + GAP)))
+                end
+
+                slotMap[bag .. ":" .. slot] = btn
 
                 local info = C_Container and C_Container.GetContainerItemInfo(bag, slot)
-                local icon = btn.icon or _G[btn:GetName() .. "IconTexture"]
+                local icon = btn.icon or btn.Icon or _G[btn:GetName() .. "IconTexture"]
                 local countTxt = btn.Count or _G[btn:GetName() .. "Count"]
 
                 if info and info.iconFileID then
                     if icon then
                         icon:SetTexture(info.iconFileID)
+                        icon:SetDesaturated(info.isLocked and true or false)
                         icon:Show()
                     end
                     if countTxt then
@@ -156,7 +194,7 @@ function ns:InitBags()
                         end
                     end
                     local qr, qg, qb = ns:GetQualityColor(info.quality)
-                    btn:SetBackdropBorderColor(qr, qg, qb, 1.0)
+                    ns:SetBorderColor(btn, qr, qg, qb, 1.0)
 
                     local visible = (filterBag == nil or filterBag == bag)
                     if visible and query ~= "" then
@@ -166,22 +204,31 @@ function ns:InitBags()
                     btn:SetAlpha(visible and 1.0 or 0.20)
                 else
                     freeSlots = freeSlots + 1
-                    if icon then icon:Hide() end
+                    if icon then
+                        icon:SetDesaturated(false)
+                        icon:Hide()
+                    end
                     if countTxt then countTxt:Hide() end
-                    btn:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 0.65)
+                    ns:SetBorderColor(btn, t.border[1], t.border[2], t.border[3], 0.65)
                     btn:SetAlpha((query ~= "" or (filterBag ~= nil and filterBag ~= bag)) and 0.20 or 1.0)
                 end
-                btn:Show()
+                if not btn:IsShown() then btn:Show() end
             end
         end
 
+        for i = idx + 1, #itemButtons do
+            itemButtons[i]:Hide()
+        end
+
         local totalRows = math.max(1, math.ceil(idx / COLS))
-        bagWin:SetHeight(62 + (totalRows * (SLOT_SIZE + GAP)) + 30)
+        if lastRows ~= totalRows then
+            lastRows = totalRows
+            bagWin:SetHeight(62 + (totalRows * (SLOT_SIZE + GAP)) + 30)
+        end
         slotCounter:SetText(string.format("(%d/%d free)", freeSlots, totalSlots))
         goldText:SetText(ns.GetCoinText(GetMoney() or 0))
     end
 
-    -- Report a refresh failure once in chat rather than leaving an empty window.
     local RefreshBagsRaw, warned = RefreshBags, false
     RefreshBags = function()
         local ok, err = pcall(RefreshBagsRaw)
@@ -191,27 +238,29 @@ function ns:InitBags()
         end
     end
 
-    -- Equipped bag slots live in the window header (the dock replaces Blizzard's bag bar),
-    -- so bags can still be swapped by dragging onto them.
-    local function PlaceBagSlots()
-        if InCombatLockdown() then return end
-        local x = -30
-        for _, name in ipairs({ "CharacterReagentBag0Slot", "CharacterBag3Slot", "CharacterBag2Slot", "CharacterBag1Slot", "CharacterBag0Slot" }) do
-            local slot = _G[name]
-            if slot then
-                slot:SetParent(bagWin)
-                slot:SetScale(1)
-                slot:SetSize(20, 20)
-                slot:ClearAllPoints()
-                slot:SetPoint("TOPRIGHT", bagWin, "TOPRIGHT", x, -8)
-                slot:Show()
-                x = x - 22
+    -- When Blizzard's bag bar is hidden, place the equipped bag slots in the bag window
+    -- header so bags can still be swapped by dragging or clicked to highlight their items.
+    if TokyoNightUIDB.hideMenuAndBags then
+        local function PlaceBagSlots()
+            if InCombatLockdown() then return end
+            local x = -34
+            for _, name in ipairs({ "CharacterReagentBag0Slot", "CharacterBag3Slot", "CharacterBag2Slot", "CharacterBag1Slot", "CharacterBag0Slot" }) do
+                local slot = _G[name]
+                if slot then
+                    slot:SetParent(bagWin)
+                    slot:SetScale(1)
+                    slot:SetSize(20, 20)
+                    slot:ClearAllPoints()
+                    slot:SetPoint("TOPRIGHT", bagWin, "TOPRIGHT", x, -7)
+                    slot:Show()
+                    x = x - 22
+                end
             end
         end
+        PlaceBagSlots()
+        if BagsBar and BagsBar.Layout then hooksecurefunc(BagsBar, "Layout", PlaceBagSlots) end
+        bagWin:HookScript("OnShow", PlaceBagSlots)
     end
-    PlaceBagSlots()
-    if BagsBar and BagsBar.Layout then hooksecurefunc(BagsBar, "Layout", PlaceBagSlots) end
-    bagWin:HookScript("OnShow", PlaceBagSlots)
 
     searchBox:SetScript("OnTextChanged", RefreshBags)
     searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -224,9 +273,8 @@ function ns:InitBags()
         if ContainerFrameCombinedBags then ContainerFrameCombinedBags:Hide() end
     end
 
-    -- One open/close per frame. Blizzard's ToggleAllBags calls OpenAllBags/CloseAllBags
-    -- internally, so a single keypress reaches several hooks; without this the window
-    -- opened and closed again in the same frame (bag sound, no window).
+    -- One open/close per frame so Blizzard's internal ToggleAllBags -> OpenAllBags chain
+    -- never opens and closes the window on the same keypress.
     local lastChange = -1
     local function SetBagsShown(show)
         HideBlizzardBags()
@@ -246,29 +294,16 @@ function ns:InitBags()
     end
 
     hooksecurefunc("ToggleAllBags", function() ns:ToggleBags() end)
-
-    -- Blizzard opens single bags in several ways (on this client, B toggles the backpack
-    -- as one bag). Those calls only keep Blizzard's bag frames closed; opening and closing
-    -- our window stays with the ToggleAllBags hook above, so B is a clean toggle.
-    -- Clicking an equipped bag (1-4) in the window header calls ToggleBag(id): highlight
-    -- that bag's items instead; clicking it again clears. B toggles the backpack (0)
-    -- through the same function on this client, so only 1-4 count, and only while open.
     if ToggleBag then
         hooksecurefunc("ToggleBag", function(bagID)
             HideBlizzardBags()
-            if bagWin:IsShown() and type(bagID) == "number" and bagID >= 1 and bagID <= 4 then
+            if bagWin:IsShown() and type(bagID) == "number" and bagID >= 1 and bagID <= MAX_BAG then
                 filterBag = (filterBag ~= bagID) and bagID or nil
                 RefreshBags()
             end
         end)
     end
     if OpenBag then hooksecurefunc("OpenBag", function() HideBlizzardBags() end) end
-
-    bagWin:HookScript("OnHide", function()
-        filterBag = nil
-        -- Items count as seen once the bag has been opened and closed, as in Blizzard's bags.
-        if C_NewItems and C_NewItems.ClearAll then C_NewItems.ClearAll() end
-    end)
     if ToggleBackpack then
         hooksecurefunc("ToggleBackpack", function() ns:ToggleBags() end)
     end
@@ -279,8 +314,40 @@ function ns:InitBags()
         hooksecurefunc("CloseAllBags", function() SetBagsShown(false) end)
     end
 
+    bagWin:HookScript("OnHide", function()
+        filterBag = nil
+        if C_NewItems and C_NewItems.ClearAll then C_NewItems.ClearAll() end
+    end)
+
+    local pendingRefresh = false
+    local function ScheduleRefresh()
+        if pendingRefresh or not bagWin:IsShown() then return end
+        pendingRefresh = true
+        C_Timer.After(0, function()
+            pendingRefresh = false
+            RefreshBags()
+        end)
+    end
+
     local bagEv = CreateFrame("Frame")
     bagEv:RegisterEvent("BAG_UPDATE_DELAYED")
+    bagEv:RegisterEvent("ITEM_LOCK_CHANGED")
     bagEv:RegisterEvent("PLAYER_MONEY")
-    bagEv:SetScript("OnEvent", RefreshBags)
+    bagEv:SetScript("OnEvent", function(_, event, bag, slot)
+        if not bagWin:IsShown() then return end
+        if event == "ITEM_LOCK_CHANGED" then
+            if bag and slot then
+                local btn = slotMap[bag .. ":" .. slot]
+                if btn then
+                    local icon = btn.icon or btn.Icon or _G[btn:GetName() .. "IconTexture"]
+                    if icon then
+                        local info = C_Container and C_Container.GetContainerItemInfo(bag, slot)
+                        icon:SetDesaturated(info and info.isLocked and true or false)
+                    end
+                end
+            end
+            return
+        end
+        ScheduleRefresh()
+    end)
 end
