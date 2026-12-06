@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.4.2
+
+### Fixed
+- Target-of-target (and focus-of-target) resource bars no longer flicker: cached the flat texture's FileDataID so `SetStatusBarTexture` isn't re-called on every poll, added taint-safe `hooksecurefunc` post-hooks on `UnitFrameManaBar_UpdateType`, `SetStatusBarAtlas`, and `TargetFrameToT`/`FocusFrameToT:Update` so flat styling reapplies on the same frame, skipped recoloring when `UnitPowerType` is `nil` or secret, and listened for `UNIT_TARGET`.
+- Forbidden friendly nameplates in dungeons no longer trigger Lua errors: `Nameplates.lua` now checks `IsForbidden()` on the nameplate, `UnitFrame`, `healthBar`, and `castBar` before touching them, tracks styled plates in a local weak table instead of writing into Blizzard's frames, and wraps nameplate styling in `pcall`.
+
 ## v2.4.1
 
 ### Fixed
