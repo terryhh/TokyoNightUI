@@ -157,8 +157,10 @@ function ns:InitBags()
 
                 if btn.tokyoBag ~= bag then
                     btn.tokyoBag = bag
+                    -- Never call btn:SetBagID(bag) / write btn.bagID: reading a tainted Lua bagID
+                    -- inside ContainerFrameItemButtonMixin:GetBagID() blocks UseContainerItem().
+                    -- Leave bagID nil so GetBagID() falls back cleanly to self:GetParent():GetID().
                     btn:SetParent(bagParents[bag])
-                    if btn.SetBagID then btn:SetBagID(bag) else btn.bagID = bag end
                     if btn.tokyoBg then btn.tokyoBg:SetFrameLevel(math.max(0, btn:GetFrameLevel() - 1)) end
                 end
                 if btn.tokyoSlot ~= slot then

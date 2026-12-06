@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.4.1
+
+### Fixed
+- Right-clicking / using items in the TokyoNight all-in-one bag window no longer triggers a blocked-action taint error (`UseContainerItem()` blocked via tainted `bagID`): stopped calling `SetBagID` / writing `btn.bagID` so `ContainerFrameItemButtonMixin:GetBagID()` falls back cleanly to the parent frame's C-side `GetID()`.
+- Rogue and Warrior health bar colours now match their expected WoW class hues in the TokyoNight palette: added soft pastel `yellow` for Rogue (leaving Energy on warmer `amber`), added `tan` for Warrior (instead of red), and switched `BarColor` from blending toward navy to gentle luminance dimming so warm class colours no longer turn brown.
+
+### Changed
+- Action bar cooldown timers (including lazily-created item/trinket cooldowns) are now much easier to read: bumped from `11px` to `16px` JetBrains Mono with outline, black drop shadow, bright gold-white text, and a darker cooldown swipe.
+
 ## v2.4.0
 
 ### Fixed

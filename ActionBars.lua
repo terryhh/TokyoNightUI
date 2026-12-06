@@ -39,6 +39,32 @@ local function ShortenHotkey(fs)
     end
 end
 
+local cooldownFont
+local cooldownFrames = {}
+
+local function EnsureCooldownFont()
+    if cooldownFont then return cooldownFont end
+    cooldownFont = _G["TokyoNightCooldownFont"] or CreateFont("TokyoNightCooldownFont")
+    cooldownFont:SetFont(ns.media.mono, 16, "OUTLINE")
+    cooldownFont:SetShadowOffset(1, -1)
+    cooldownFont:SetShadowColor(0, 0, 0, 1)
+    cooldownFont:SetTextColor(1, 0.94, 0.55, 1)
+    return cooldownFont
+end
+
+local function StyleCooldownRegions(cd)
+    if not cd or cd.tokyoCDRegionsStyled then return end
+    for _, r in ipairs({ cd:GetRegions() }) do
+        if r:IsObjectType("FontString") then
+            r:SetFont(ns.media.mono, 16, "OUTLINE")
+            r:SetShadowOffset(1, -1)
+            r:SetShadowColor(0, 0, 0, 1)
+            r:SetTextColor(1, 0.94, 0.55, 1)
+            cd.tokyoCDRegionsStyled = true
+        end
+    end
+end
+
 -- Visual-only restyle: we never move or resize Blizzard's secure buttons (Edit Mode owns
 -- layout), so this can't cause combat taint.
 local function SkinButton(btn)
@@ -124,11 +150,15 @@ local function SkinButton(btn)
     end
     local cd = btn.cooldown or (name and _G[name .. "Cooldown"])
     if cd then
-        for _, r in ipairs({ cd:GetRegions() }) do
-            if r:IsObjectType("FontString") then
-                r:SetFont(ns.media.mono, 11, "OUTLINE")
-            end
+        EnsureCooldownFont()
+        if cd.SetCountdownFont then
+            pcall(cd.SetCountdownFont, cd, "TokyoNightCooldownFont")
         end
+        if cd.SetSwipeColor then
+            pcall(cd.SetSwipeColor, cd, 0, 0, 0, 0.75)
+        end
+        StyleCooldownRegions(cd)
+        table.insert(cooldownFrames, cd)
     end
 end
 
@@ -364,7 +394,17 @@ function ns:InitActionBars()
     watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
     watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
     watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
-    watcher:SetScript("OnEvent", function()
+    watcher:RegisterEvent("SPELL_UPDATE_COOLDOWN")
+    watcher:RegisterEvent("BAG_UPDATE_COOLDOWN")
+    watcher:SetScript("OnEvent", function(_, event)
+        if event == "SPELL_UPDATE_COOLDOWN" or event == "BAG_UPDATE_COOLDOWN" then
+            for _, cd in ipairs(cooldownFrames) do
+                if not cd.tokyoCDRegionsStyled then
+                    StyleCooldownRegions(cd)
+                end
+            end
+            return
+        end
         ns:UpdateCombatVisibility()
     end)
 

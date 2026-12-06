@@ -22,12 +22,12 @@ function ns:StyleUnitText(fs, size)
     fs:SetTextColor(t.text[1], t.text[2], t.text[3])
 end
 
--- Health fills are blended toward the theme background, so bright pastels become calm,
--- navy-tinted tones and light text stays readable on them.
-ns.BAR_BLEND = 0.55
+-- Health fills are lightly dimmed so bright pastels stay calm under outlined text
+-- without mixing navy into warm colours (which turns yellow/orange into brown).
+ns.BAR_BLEND = 0.78
 function ns:BarColor(r, g, b)
-    local bg, a = ns:GetTheme().bg, ns.BAR_BLEND
-    return bg[1] + (r - bg[1]) * a, bg[2] + (g - bg[2]) * a, bg[3] + (b - bg[3]) * a
+    local a = ns.BAR_BLEND
+    return r * a, g * a, b * a
 end
 
 -- Close a window with Esc. Deliberately NOT via UISpecialFrames: Blizzard reads that list
@@ -123,9 +123,11 @@ ns.themes = {
         secondary = { 0.75, 0.60, 1.00, 1.0 },  -- #c099ff magenta
         cyan = { 0.53, 0.88, 0.99, 1.0 },       -- #86e1fc cyan
         green = { 0.76, 0.91, 0.55, 1.0 },      -- #c3e88d green
-        amber = { 1.00, 0.78, 0.47, 1.0 },      -- #ffc777 yellow
+        amber = { 1.00, 0.78, 0.47, 1.0 },      -- #ffc777 amber
+        yellow = { 0.96, 0.92, 0.52, 1.0 },     -- #f5eb85 soft pastel yellow (Rogue)
         red = { 1.00, 0.46, 0.50, 1.0 },        -- #ff757f red
         orange = { 1.00, 0.59, 0.42, 1.0 },     -- #ff966c orange
+        tan = { 0.78, 0.62, 0.46, 1.0 },        -- #c79e75 tan (Warrior)
         teal = { 0.31, 0.84, 0.75, 1.0 },       -- #4fd6be teal
         pink = { 0.99, 0.65, 0.92, 1.0 },       -- #fca7ea purple
         red1 = { 0.77, 0.23, 0.33, 1.0 },       -- #c53b53 red1
@@ -145,11 +147,13 @@ ns.themes = {
         cyan = { 0.49, 0.81, 1.00, 1.0 },       -- #7dcfff (Tokyo Cyan)
         green = { 0.62, 0.81, 0.42, 1.0 },      -- #9ece6a (Tokyo Green)
         amber = { 0.88, 0.69, 0.41, 1.0 },      -- #e0af68 (Tokyo Amber)
+        yellow = { 0.93, 0.89, 0.50, 1.0 },     -- #ede380 soft pastel yellow (Rogue)
         red = { 0.97, 0.46, 0.56, 1.0 },        -- #f7768e (Tokyo Red)
         text = { 0.75, 0.79, 0.96, 1.0 },       -- #c0caf5 (Tokyo Foreground)
         textMuted = { 0.34, 0.37, 0.54, 1.0 },  -- #565f89 (Tokyo Comment)
         highlight = { 0.16, 0.18, 0.26, 1.0 },  -- #292e42
         orange = { 1.00, 0.62, 0.39, 1.0 },     -- #ff9e64
+        tan = { 0.75, 0.60, 0.44, 1.0 },        -- #bf9970 (Warrior)
         teal = { 0.45, 0.85, 0.79, 1.0 },       -- #73daca
         pink = { 1.00, 0.00, 0.49, 1.0 },       -- #ff007c
         red1 = { 0.86, 0.29, 0.29, 1.0 },       -- #db4b4b
@@ -225,7 +229,7 @@ ns.media = {
 
 -- Classes and power types mapped onto theme colour keys, so they follow the theme.
 ns.classPalette = {
-    WARRIOR = "red1", PALADIN = "pink", HUNTER = "green", ROGUE = "amber", PRIEST = "text",
+    WARRIOR = "tan", PALADIN = "pink", HUNTER = "green", ROGUE = "yellow", PRIEST = "text",
     SHAMAN = "blue1", MAGE = "cyan", WARLOCK = "secondary", DRUID = "orange", DEATHKNIGHT = "red",
     MONK = "teal", DEMONHUNTER = "secondary", EVOKER = "teal",
 }
@@ -263,6 +267,8 @@ function ns:GetTheme()
     -- Fill keys the non-TokyoNight themes don't define.
     t.highlight = t.highlight or t.bgAlt
     t.orange = t.orange or t.amber
+    t.yellow = t.yellow or { 0.96, 0.92, 0.52, 1.0 }
+    t.tan = t.tan or { 0.78, 0.62, 0.46, 1.0 }
     t.teal = t.teal or t.cyan
     t.pink = t.pink or t.secondary
     t.red1 = t.red1 or t.red
