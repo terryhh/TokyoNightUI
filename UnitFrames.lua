@@ -21,20 +21,75 @@ function ns:InitUnitFrames()
         tex:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
     end
 
+    local FLAT_TEX_ID
+    local function IsFlatTexture(tex)
+        if not tex then return false end
+        if tex.GetAtlas and tex:GetAtlas() ~= nil then return false end
+        local cur = tex:GetTexture()
+        return cur == ns.media.flat or (FLAT_TEX_ID ~= nil and cur == FLAT_TEX_ID)
+    end
+
     local function StyleBar(bar, r, g, b)
         if not bar or not bar.SetStatusBarTexture then return end
         local tex = bar:GetStatusBarTexture()
-        if not tex or tex:GetTexture() ~= ns.media.flat then
+        local changedTex = false
+        if not IsFlatTexture(tex) then
             bar:SetStatusBarTexture(ns.media.flat)
+            tex = bar:GetStatusBarTexture()
+            if tex and not FLAT_TEX_ID then FLAT_TEX_ID = tex:GetTexture() end
+            changedTex = true
         end
         if r and g and b then
-            bar:SetStatusBarColor(r, g, b)
+            local cr, cg, cb = bar:GetStatusBarColor()
+            if changedTex or not cr or math.abs(cr - r) > 0.005 or math.abs(cg - g) > 0.005 or math.abs(cb - b) > 0.005 then
+                bar:SetStatusBarColor(r, g, b)
+            end
         end
         for _, key in ipairs({ "LeftText", "RightText", "TextString" }) do
             if bar[key] then
                 Mono(bar[key], 10)
                 bar[key]:SetTextColor(t.text[1], t.text[2], t.text[3])
             end
+        end
+    end
+
+    local trackedPowerBars = {}
+    local trackedHealthBars = {}
+    local hookedAtlas = {}
+
+    local function StylePowerBar(bar, unit)
+        if not bar or not unit or not UnitExists(unit) then return end
+        local _, pToken = UnitPowerType(unit)
+        if not pToken or ns:IsSecret(pToken) then return end
+        local pr, pg, pb = ns:GetPowerColor(pToken)
+        StyleBar(bar, pr, pg, pb)
+    end
+
+    local function StyleHealthBar(bar, unit)
+        if not bar or not unit or not UnitExists(unit) then return end
+        if unit == "player" then
+            StyleBar(bar, ns:BarColor(ns:GetPlayerClassColor()))
+        else
+            local ur, ug, ub = ns:GetUnitColor(unit)
+            StyleBar(bar, ns:BarColor(ur, ug, ub))
+        end
+    end
+
+    local function TrackBar(bar, unit, kind)
+        if not bar then return end
+        if kind == "power" then
+            trackedPowerBars[bar] = unit
+        else
+            trackedHealthBars[bar] = unit
+        end
+        if not hookedAtlas[bar] and bar.SetStatusBarAtlas then
+            hookedAtlas[bar] = true
+            hooksecurefunc(bar, "SetStatusBarAtlas", function(self)
+                local pu = trackedPowerBars[self]
+                if pu then pcall(StylePowerBar, self, pu) return end
+                local hu = trackedHealthBars[self]
+                if hu then pcall(StyleHealthBar, self, hu) end
+            end)
         end
     end
 
@@ -86,8 +141,10 @@ function ns:InitUnitFrames()
     local function StyleSpellBar(sb)
         if not sb then return end
         local tex = sb.GetStatusBarTexture and sb:GetStatusBarTexture()
-        if sb.SetStatusBarTexture and (not tex or tex:GetTexture() ~= ns.media.flat) then
+        if sb.SetStatusBarTexture and not IsFlatTexture(tex) then
             sb:SetStatusBarTexture(ns.media.flat)
+            tex = sb:GetStatusBarTexture()
+            if tex and not FLAT_TEX_ID then FLAT_TEX_ID = tex:GetTexture() end
         end
         if sb.Background then
             sb.Background:SetTexture(ns.media.flat)
@@ -135,12 +192,12 @@ function ns:InitUnitFrames()
             TintChrome(c.AlternatePowerFrameTexture, t.border)
             TintChrome(c.VehicleFrameTexture, t.border)
         end
-        local r, g, b = ns:BarColor(ns:GetPlayerClassColor())
-        StyleBar(GetHealthBar(PlayerFrame, PlayerFrameHealthBar), r, g, b)
-        local _, pToken = UnitPowerType("player")
-        if ns:IsSecret(pToken) then pToken = nil end
-        local pr, pg, pb = ns:GetPowerColor(pToken)
-        StyleBar(GetManaBar(PlayerFrame, PlayerFrameManaBar), pr, pg, pb)
+        local hb = GetHealthBar(PlayerFrame, PlayerFrameHealthBar)
+        local mb = GetManaBar(PlayerFrame, PlayerFrameManaBar)
+        TrackBar(hb, "player", "health")
+        TrackBar(mb, "player", "power")
+        StyleHealthBar(hb, "player")
+        StylePowerBar(mb, "player")
         if PlayerName then
             Mono(PlayerName, 11)
             PlayerName:SetTextColor(t.text[1], t.text[2], t.text[3])
@@ -169,13 +226,13 @@ function ns:InitUnitFrames()
             -- a flat rect (which overflows the frame's left edge). Matches PlayerFrame cleanly.
             rep:SetAlpha(0)
         end
+        local hb = GetHealthBar(frame, hbFallback)
+        local mb = GetManaBar(frame, mbFallback)
+        TrackBar(hb, unit, "health")
+        TrackBar(mb, unit, "power")
         if UnitExists(unit) then
-            local ur, ug, ub = ns:GetUnitColor(unit)
-            StyleBar(GetHealthBar(frame, hbFallback), ns:BarColor(ur, ug, ub))
-            local _, pToken = UnitPowerType(unit)
-            if ns:IsSecret(pToken) then pToken = nil end
-            local pr, pg, pb = ns:GetPowerColor(pToken)
-            StyleBar(GetManaBar(frame, mbFallback), pr, pg, pb)
+            StyleHealthBar(hb, unit)
+            StylePowerBar(mb, unit)
         end
         local nameFS = (main and main.Name) or frame.name
         if nameFS then
@@ -193,13 +250,13 @@ function ns:InitUnitFrames()
     local function StyleSmallUnit(frame, unit, chromeTex, hbFallback, mbFallback)
         if not frame then return end
         TintChrome(chromeTex or frame.FrameTexture, t.border)
+        local hb = GetHealthBar(frame, hbFallback)
+        local mb = GetManaBar(frame, mbFallback)
+        TrackBar(hb, unit, "health")
+        TrackBar(mb, unit, "power")
         if UnitExists(unit) then
-            local ur, ug, ub = ns:GetUnitColor(unit)
-            StyleBar(GetHealthBar(frame, hbFallback), ns:BarColor(ur, ug, ub))
-            local _, pToken = UnitPowerType(unit)
-            if ns:IsSecret(pToken) then pToken = nil end
-            local pr, pg, pb = ns:GetPowerColor(pToken)
-            StyleBar(GetManaBar(frame, mbFallback), pr, pg, pb)
+            StyleHealthBar(hb, unit)
+            StylePowerBar(mb, unit)
         end
         if frame.Name then
             Mono(frame.Name, 10)
@@ -218,6 +275,25 @@ function ns:InitUnitFrames()
         pcall(StyleSpellBar, FocusFrameSpellBar)
     end
 
+    -- Re-apply flat style synchronously right after Blizzard's mana/ToT updates so
+    -- Blizzard's SetStatusBarAtlas + SetStatusBarColor(1,1,1) never flickers between polls.
+    if UnitFrameManaBar_UpdateType then
+        hooksecurefunc("UnitFrameManaBar_UpdateType", function(manaBar)
+            local unit = manaBar and trackedPowerBars[manaBar]
+            if unit then pcall(StylePowerBar, manaBar, unit) end
+        end)
+    end
+    for _, tot in ipairs({
+        { frame = TargetFrameToT, unit = "targettarget", hb = TargetFrameToTHealthBar, mb = TargetFrameToTManaBar },
+        { frame = FocusFrameToT,  unit = "focustarget",  hb = FocusFrameToTHealthBar,  mb = FocusFrameToTManaBar },
+    }) do
+        if tot.frame and tot.frame.Update then
+            hooksecurefunc(tot.frame, "Update", function(self)
+                pcall(StyleSmallUnit, self, tot.unit, self.FrameTexture, tot.hb, tot.mb)
+            end)
+        end
+    end
+
     local driver = CreateFrame("Frame")
     for _, ev in ipairs({
         "PLAYER_ENTERING_WORLD", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED",
@@ -226,6 +302,7 @@ function ns:InitUnitFrames()
         driver:RegisterEvent(ev)
     end
     driver:RegisterUnitEvent("UNIT_AURA", "target", "focus")
+    driver:RegisterUnitEvent("UNIT_TARGET", "target", "focus")
     driver:SetScript("OnEvent", RefreshAll)
 
     local acc = 0.5
