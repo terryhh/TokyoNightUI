@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v2.5.0
 
 ### Added
 - **Live panel opacity slider** in `/tnui` (`40%`–`100%`, defaults to `70%` dark glass) updating chat, bags, tooltips, statusline, XP/rep bar, dock, minimap clock and `/tnui` live without reloading.
