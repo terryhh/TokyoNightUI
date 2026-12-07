@@ -18,10 +18,10 @@ Flat tiles with 1px borders, JetBrains Mono everywhere, a lualine-style statusli
 - **Action bars, pet, stance, bag bar and micro menu:** flat Moon slots, square icons, compact mono keybinds, gryphons and slot dividers stripped — positioned, sized and dragged natively in Edit Mode, with optional out-of-combat fade across all bars, cooldowns and totems
 - **Player, target, focus, pet and target-of-target frames:** native Blizzard unit frames restyled in TokyoNight Moon, keeping live combat buffs/debuffs, cast bars, class resources and Edit Mode intact
 - **Cast bars:** native Blizzard cast bars restyled flat in TokyoNight Moon
-- **Party and raid frames:** debuffs, dispels, absorbs, heal prediction, private auras, range, role and aggro all stay live
+- **Party and raid frames:** flat Moon class & power fills, crisp 1px borders, mono names and monochrome role icons — debuffs, dispels, absorbs, heal prediction, private auras, range and aggro all stay live
 - **Buffs and debuffs:** native frames tucked top centre under the statusline (until you move them in Edit Mode), always live in combat
 - **Swing timers & Cooldown Manager:** slim 15px flat Moon swing timer bars (main hand / off hand / ranged) and square Moon cooldown icons
-- **Tooltips, chat, nameplates and minimap:** flat TokyoNight nameplates with subtle cyan target borders, channel-colored chat edit box, optional idle chat fade, and a clean square minimap with hover-faded buttons
+- **Tooltips, chat, nameplates and minimap:** flat TokyoNight nameplates with subtle cyan target borders, channel-colored chat edit box, optional idle chat fade, and a clean square minimap with top-left mono clock and hover-faded buttons
 - **LibSharedMedia-3.0 support:** registers `TokyoNight Mono` and `TokyoNight Flat` automatically for Details!, BigWigs, Questie and other addons
 
 ## Quality of life
