@@ -33,16 +33,45 @@ end
 -- Close a window with Esc. Deliberately NOT via UISpecialFrames: Blizzard reads that list
 -- when Esc opens the game menu, and an addon frame in it taints the menu, which then
 -- breaks Edit Mode ("secret value ... tainted by TokyoNightUI").
+-- Uses a separate non-protected listener frame (never EnableKeyboard on the window itself,
+-- which breaks movement when the window contains SecureActionButtonTemplate children like
+-- bag item slots) and disables itself automatically during combat lockdown.
 function ns:CloseOnEscape(frame)
-    frame:EnableKeyboard(true)
-    frame:SetScript("OnKeyDown", function(self, key)
-        if InCombatLockdown() then return end -- keyboard propagation is locked in combat
+    local esc = CreateFrame("Frame", nil, UIParent)
+    esc:Hide()
+    esc:EnableKeyboard(true)
+    esc:SetPropagateKeyboardInput(true)
+    esc:RegisterEvent("PLAYER_REGEN_DISABLED")
+    esc:RegisterEvent("PLAYER_REGEN_ENABLED")
+
+    esc:SetScript("OnEvent", function(self, event)
+        if event == "PLAYER_REGEN_DISABLED" then
+            self:Hide()
+        elseif event == "PLAYER_REGEN_ENABLED" and frame:IsShown() then
+            self:SetPropagateKeyboardInput(true)
+            self:Show()
+        end
+    end)
+
+    esc:SetScript("OnKeyDown", function(self, key)
+        if InCombatLockdown() then return end
         if key == "ESCAPE" then
             self:SetPropagateKeyboardInput(false)
             self:Hide()
+            frame:Hide()
         else
             self:SetPropagateKeyboardInput(true)
         end
+    end)
+
+    frame:HookScript("OnShow", function()
+        if not InCombatLockdown() then
+            esc:SetPropagateKeyboardInput(true)
+            esc:Show()
+        end
+    end)
+    frame:HookScript("OnHide", function()
+        esc:Hide()
     end)
 end
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Live panel opacity slider** in `/tnui` (`40%`–`100%`, defaults to `70%` dark glass) updating chat, bags, tooltips, statusline, XP/rep bar, dock, minimap clock and `/tnui` live without reloading.
+- **Bundled Edit Mode layout preset & export modal** (`/tnui layout` or the **edit mode** button in `/tnui`) with scrollable copy box to import the TokyoNightUI layout or export your own.
+- **`LibSharedMedia-3.0` support** (`OptionalDeps`): automatically registers `TokyoNight Mono` and `TokyoNight Flat` so Questie, Details!, BigWigs, Plater and other addons can match TokyoNightUI.
+- **Clean minimap corner** (`clean minimap header` and `fade minimap buttons` toggles, both on by default): hides the duplicate gold Blizzard zone header, strips the circular compass/blob ring, tucks a compact mono clock above the top-left of the minimap, and fades Blizzard & addon circular buttons until hovered.
+- **Max-level XP → Reputation / Honor bar:** at max level, the minimap XP strip automatically switches to your watched Reputation (teal) or Honor (coral) with hover tooltips.
+- **Chat polish:** channel-colored 1px edit box border (green Guild, blue Party, purple Whisper, red Yell, amber Emote, orange Raid, cyan Instance/BN Whisper) and an opt-in **fade idle chat box** toggle (off by default, 2.5s grace delay).
+
+### Changed
+- **Party & raid frames:** restyled in the exact TokyoNight Moon class & power palette (matching Player/Target frames) over a dark depleted background, crisp non-outlined `10px` JetBrains Mono names, monochrome role icons, pure C-anchored 1px hairline borders (cyan on current target, red on aggro), cropped aura icons, and hidden yellow `Party` header.
+- **Out-of-combat fade** (opt-in, off by default): now covers **all** action bars (Bars 1–8, pet, stance), Cooldown Manager viewers, swing timers and totem bars, snapping back to 100% on combat, target, mouseover or Edit Mode.
+- **Nameplates:** pure C-anchored 1px borders (zero `BackdropTemplate` secret-size errors), softened fills (`0.76` alpha over Moon navy) preserving live threat/aggro colors, subtle cyan target highlight, muted level pill with mono numbers, and untouched raid target markers (Skull/Cross/Moon) & native 3D-friendly name font.
+- **Swing timers:** bumped default slim bar size from `12px` / `10px` font to `15px` / `12px` JetBrains Mono (`210px` max width) for crisp readability at `100%` Edit Mode scale.
+- **Chat readability:** numbered channels (`CHANNEL1..10`, e.g. Trade) now use crisp Moon foreground text instead of dusty mauve, active/inactive chat tabs stay legible via `FCFTab_UpdateColors`, and timestamps are slightly brighter.
+
+### Fixed
+- Right-clicking consumables/items (e.g. drinking water) in the TokyoNight all-in-one bag window no longer triggers `ADDON_ACTION_FORBIDDEN` (`UseContainerItem()` blocked): item slots now inherit `SecureActionButtonTemplate` (`type2 = "item"`, `bag`, `slot`), keep left-click/drag/tooltips (`UpdateTooltip`) intact, and no longer attach tainted fields or `GetBagID` closures.
+- Opening the bag window no longer captures keyboard movement (`WASD`): `ns:CloseOnEscape` now uses a separate non-protected listener frame with `SetPropagateKeyboardInput(true)` that disables itself during combat lockdown.
+- Raid target icons (Skull, etc.) on nameplates are no longer tinted dark by the level-pill styling pass.
+
 ## v2.4.2
 
 ### Fixed

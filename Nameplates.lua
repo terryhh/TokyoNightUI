@@ -153,40 +153,47 @@ local function StyleNameplate(plate, unit)
         -- don't scale well under WoW's fractional 3D nameplate perspective.
 
         -- Mute yellow level pill chrome & style level text in JetBrains Mono.
-        for _, lvlFrame in ipairs({
-            unitFrame.LevelFrame,
-            unitFrame.ClassificationFrame,
-            hb and hb.LevelFrame,
-        }) do
-            if lvlFrame and not IsForbidden(lvlFrame) then
-                for _, r in ipairs({ lvlFrame:GetRegions() }) do
-                    if r and r:IsObjectType("Texture") then
-                        if r.SetDesaturated then r:SetDesaturated(true) end
-                        r:SetVertexColor(t.border[1], t.border[2], t.border[3], 0.85)
-                    elseif r and r:IsObjectType("FontString") then
-                        Mono(r, 9)
-                    end
+        -- Only touch frames that actually contain a FontString (level number), and never
+        -- touch RaidTargetFrame (Skull/Cross/Moon) or ClassificationFrame (elite dragon).
+        local function StyleLevelPill(f)
+            if not f or IsForbidden(f) then return end
+            local regions = { f:GetRegions() }
+            local hasText = false
+            for _, r in ipairs(regions) do
+                if r and r:IsObjectType("FontString") then
+                    hasText = true
+                    break
+                end
+            end
+            if not hasText then return end
+            for _, r in ipairs(regions) do
+                if r and r:IsObjectType("Texture") then
+                    if r.SetDesaturated then r:SetDesaturated(true) end
+                    r:SetVertexColor(t.border[1], t.border[2], t.border[3], 0.85)
+                elseif r and r:IsObjectType("FontString") then
+                    Mono(r, 9)
                 end
             end
         end
+
+        StyleLevelPill(unitFrame.LevelFrame)
+        StyleLevelPill(hb and hb.LevelFrame)
         if unitFrame.level then
             Mono(unitFrame.level, 9)
         end
-        -- Also catch any unnamed small level pill child on unitFrame (Classic/Forever plates).
         if unitFrame.GetChildren then
             for _, child in ipairs({ unitFrame:GetChildren() }) do
-                if child and not IsForbidden(child) and child ~= hb and child ~= unitFrame.castBar then
+                if child and not IsForbidden(child)
+                    and child ~= hb
+                    and child ~= unitFrame.castBar
+                    and child ~= unitFrame.RaidTargetFrame
+                    and child ~= unitFrame.ClassificationFrame
+                    and child ~= unitFrame.BuffFrame
+                    and child ~= unitFrame.WidgetContainer then
                     local w = child.GetWidth and child:GetWidth() or 0
                     local h = child.GetHeight and child:GetHeight() or 0
                     if not ns:IsSecret(w) and not ns:IsSecret(h) and w > 0 and w <= 32 and h > 0 and h <= 24 then
-                        for _, r in ipairs({ child:GetRegions() }) do
-                            if r and r:IsObjectType("Texture") then
-                                if r.SetDesaturated then r:SetDesaturated(true) end
-                                r:SetVertexColor(t.border[1], t.border[2], t.border[3], 0.85)
-                            elseif r and r:IsObjectType("FontString") then
-                                Mono(r, 9)
-                            end
-                        end
+                        StyleLevelPill(child)
                     end
                 end
             end

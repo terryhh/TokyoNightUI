@@ -15,7 +15,7 @@ Flat tiles with 1px borders, JetBrains Mono everywhere, a lualine-style statusli
 
 ## Blizzard frames, restyled (native Edit Mode & always live in combat)
 
-- **Action bars, pet, stance, bag bar and micro menu:** flat Moon slots, square icons, compact mono keybinds, gryphons and slot dividers stripped — positioned, sized and dragged natively in Edit Mode
+- **Action bars, pet, stance, bag bar and micro menu:** flat Moon slots, square icons, compact mono keybinds, gryphons and slot dividers stripped — positioned, sized and dragged natively in Edit Mode, with optional out-of-combat fade across all bars, cooldowns and totems
 - **Player, target, focus, pet and target-of-target frames:** native Blizzard unit frames restyled in TokyoNight Moon, keeping live combat buffs/debuffs, cast bars, class resources and Edit Mode intact
 - **Cast bars:** native Blizzard cast bars restyled flat in TokyoNight Moon
 - **Party and raid frames:** debuffs, dispels, absorbs, heal prediction, private auras, range, role and aggro all stay live
@@ -38,8 +38,8 @@ Flat tiles with 1px borders, JetBrains Mono everywhere, a lualine-style statusli
 ## Getting started
 
 1. Install, then **restart the game** so the bundled JetBrains Mono font loads.
-2. In **Edit Mode**, open Party Frames and tick **Use Raid-Style Party Frames**.
-3. Place your Action Bars, Unit Frames, Cast Bar, Cooldown Manager, Swing Timers and Buffs/Debuffs where you like in Edit Mode.
+2. Run **`/tnui layout`** (or click **edit mode** in `/tnui`) to copy the bundled Edit Mode preset, then import it under **Esc → Edit Mode → Layout → Import** — or arrange frames however you like.
+3. In **Edit Mode**, open Party Frames and tick **Use Raid-Style Party Frames**.
 
 **Moving things:** open Edit Mode. All Blizzard elements move and scale natively, and TokyoNightUI's own elements (statusline, dock, minimap XP bar) show blue drag boxes (8px grid snap) alongside them. `/tnui reset` restores saved TokyoNightUI positions.
 

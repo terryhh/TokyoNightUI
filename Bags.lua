@@ -145,15 +145,60 @@ function ns:InitBags()
                         local b = (m and m.bag) or self:GetParent():GetID()
                         local s = (m and m.slot) or self:GetID()
                         if IsModifiedClick() then
+                            if HandleModifiedItemClick then
+                                local link = C_Container and C_Container.GetContainerItemLink(b, s)
+                                if link and HandleModifiedItemClick(link) then return end
+                            end
                             if ContainerFrameItemButtonMixin and ContainerFrameItemButtonMixin.OnModifiedClick then
                                 pcall(ContainerFrameItemButtonMixin.OnModifiedClick, self, button)
-                            elseif HandleModifiedItemClick then
-                                local link = C_Container and C_Container.GetContainerItemLink(b, s)
-                                if link then HandleModifiedItemClick(link) end
                             end
                         elseif C_Container and C_Container.PickupContainerItem then
                             C_Container.PickupContainerItem(b, s)
                         end
+                    end)
+
+                    btn:SetScript("OnDragStart", function(self)
+                        local m = btnMeta[self]
+                        local b = (m and m.bag) or self:GetParent():GetID()
+                        local s = (m and m.slot) or self:GetID()
+                        if C_Container and C_Container.PickupContainerItem then
+                            C_Container.PickupContainerItem(b, s)
+                        end
+                    end)
+
+                    btn:SetScript("OnReceiveDrag", function(self)
+                        local m = btnMeta[self]
+                        local b = (m and m.bag) or self:GetParent():GetID()
+                        local s = (m and m.slot) or self:GetID()
+                        if C_Container and C_Container.PickupContainerItem then
+                            C_Container.PickupContainerItem(b, s)
+                        end
+                    end)
+
+                    local function ShowSlotTooltip(self)
+                        local m = btnMeta[self]
+                        local b = (m and m.bag) or self:GetParent():GetID()
+                        local s = (m and m.slot) or self:GetID()
+                        local info = C_Container and C_Container.GetContainerItemInfo(b, s)
+                        if not info then
+                            GameTooltip:Hide()
+                            return
+                        end
+                        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+                        GameTooltip:SetBagItem(b, s)
+                        GameTooltip:Show()
+                        if CursorUpdate then pcall(CursorUpdate, self) end
+                    end
+
+                    -- Override UpdateTooltip too: GameTooltip's 0.2s OnUpdate calls
+                    -- owner:UpdateTooltip(), which otherwise falls back to Blizzard's
+                    -- ContainerFrameItemButtonMixin and hides the tooltip.
+                    btn.UpdateTooltip = ShowSlotTooltip
+                    btn:SetScript("OnEnter", ShowSlotTooltip)
+
+                    btn:SetScript("OnLeave", function()
+                        GameTooltip:Hide()
+                        if ResetCursor then ResetCursor() end
                     end)
 
                     local slotBg = CreateFrame("Frame", nil, btn, "BackdropTemplate")
@@ -356,8 +401,12 @@ function ns:InitBags()
         hooksecurefunc("CloseAllBags", function() SetBagsShown(false) end)
     end
 
+    bagWin:HookScript("OnShow", function()
+        searchBox:ClearFocus()
+    end)
     bagWin:HookScript("OnHide", function()
         filterBag = nil
+        searchBox:ClearFocus()
         if C_NewItems and C_NewItems.ClearAll then C_NewItems.ClearAll() end
     end)
 

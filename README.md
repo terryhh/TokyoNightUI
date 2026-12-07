@@ -37,7 +37,7 @@ TokyoNightUI is lightweight and built for dungeons and battlegrounds. It **resty
 - **Statusline** at the top: zone (green friendly, red hostile, yellow contested, teal sanctuary), coordinates, FPS, latency and gold
 
 **Blizzard frames, restyled (native Edit Mode & always live in combat)**
-- **Action bars, pet bar, stance bar, bag bar and micro menu:** visual-only restyle (flat Moon slots, square icons, compact mono keybinds, gryphons and slot dividers stripped). Blizzard's Edit Mode owns position, size, rows/columns and drag-and-drop natively.
+- **Action bars, pet bar, stance bar, bag bar and micro menu:** visual-only restyle (flat Moon slots, square icons, compact mono keybinds, gryphons and slot dividers stripped). Blizzard's Edit Mode owns position, size, rows/columns and drag-and-drop natively. Optional **fade bars out of combat** gently dims all action bars, pet/stance bars, cooldowns and totems until combat, targeting or hover.
 - **Player, target, focus, pet and target-of-target frames:** Blizzard's native unit frames restyled with flat Moon bars, tinted frame chrome, mono text and themed target/focus buffs, debuffs and cast bars — live in combat and movable in Edit Mode.
 - **Cast bars:** Blizzard's native `PlayerCastingBarFrame` and enemy cast bars restyled flat in Moon colours.
 - **Party and raid frames:** Blizzard's raid-style frames with flat Moon fills, 1px borders and mono names. Debuffs, dispels, absorbs, heal prediction, private auras, range, role and aggro all stay live.
@@ -65,8 +65,9 @@ TokyoNightUI is lightweight and built for dungeons and battlegrounds. It **resty
 
 ### First-time setup (Edit Mode)
 
-- **Party Frames:** tick **Use Raid-Style Party Frames**. TokyoNightUI restyles that version.
-- Place your **Action Bars**, **Unit Frames**, **Cast Bar**, **Cooldown Manager**, **Swing Timers** and **Buffs/Debuffs** wherever you like in Blizzard's Edit Mode.
+- **Quick layout preset:** run `/tnui layout` (or click **edit mode** in `/tnui`) to copy the bundled TokyoNightUI Edit Mode preset, then paste it into **Esc → Edit Mode → Layout → Import**.
+- **Party Frames:** tick **Use Raid-Style Party Frames**. TokyoNightUI restyles that version in Moon class colours.
+- Or place your **Action Bars**, **Unit Frames**, **Cast Bar**, **Cooldown Manager**, **Swing Timers** and **Buffs/Debuffs** wherever you like in Blizzard's Edit Mode.
 
 ---
 
