@@ -96,18 +96,22 @@ function ns:InitBags()
     local bagParents = {}
     for b = 0, MAX_BAG do
         local p = CreateFrame("Frame", "TokyoNightBagParent" .. b, bagWin)
+        -- Pure C-side bag ID only (never attach tainted Lua methods like GetBagID).
         p:SetID(b)
-        p.GetBagID = function(self) return self:GetID() end
         bagParents[b] = p
     end
 
     local itemButtons = {}
+    local btnMeta = {} -- local metadata table (never write custom fields onto secure item buttons)
     local slotMap = {} -- ["bag:slot"] -> btn, for O(1) ITEM_LOCK_CHANGED updates
     local filterBag
     local lastRows
+    local pendingCombatRefresh = false
 
     local function RefreshBags()
         if not bagWin:IsShown() then return end
+        local inCombat = InCombatLockdown()
+        if inCombat then pendingCombatRefresh = true end
         local query = strtrim(searchBox:GetText() or ""):lower()
         placeholder:SetShown(query == "")
 
@@ -122,13 +126,41 @@ function ns:InitBags()
                 idx = idx + 1
                 local btn = itemButtons[idx]
                 if not btn then
-                    -- Never mix BackdropTemplate here: its OnLoad overwrites
-                    -- ContainerFrameItemButtonTemplate's OnLoad, which registers drag/clicks.
-                    btn = CreateFrame("ItemButton", "TokyoNightBagItem" .. idx, bagParents[bag], "ContainerFrameItemButtonTemplate")
+                    if inCombat then break end
+                    -- Inherit SecureActionButtonTemplate AFTER ContainerFrameItemButtonTemplate
+                    -- so right-click uses Blizzard's untainted SecureActionButton_OnClick
+                    -- (type2="item", bag, slot -> UseContainerItem) without taint blocks.
+                    btn = CreateFrame("ItemButton", "TokyoNightBagItem" .. idx, bagParents[bag], "ContainerFrameItemButtonTemplate, SecureActionButtonTemplate")
                     btn:SetSize(SLOT_SIZE, SLOT_SIZE)
                     btn:RegisterForDrag("LeftButton")
                     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-                    ns:ApplyBackdrop(btn, t.bgAlt, t.border)
+                    btn:SetAttribute("type2", "item")
+                    btn:SetAttribute("bag", bag)
+                    btn:SetAttribute("slot", slot)
+
+                    -- Left-click pickup / modified click (Shift link/split, Ctrl dressup).
+                    btn:SetScript("PostClick", function(self, button)
+                        if button ~= "LeftButton" then return end
+                        local m = btnMeta[self]
+                        local b = (m and m.bag) or self:GetParent():GetID()
+                        local s = (m and m.slot) or self:GetID()
+                        if IsModifiedClick() then
+                            if ContainerFrameItemButtonMixin and ContainerFrameItemButtonMixin.OnModifiedClick then
+                                pcall(ContainerFrameItemButtonMixin.OnModifiedClick, self, button)
+                            elseif HandleModifiedItemClick then
+                                local link = C_Container and C_Container.GetContainerItemLink(b, s)
+                                if link then HandleModifiedItemClick(link) end
+                            end
+                        elseif C_Container and C_Container.PickupContainerItem then
+                            C_Container.PickupContainerItem(b, s)
+                        end
+                    end)
+
+                    local slotBg = CreateFrame("Frame", nil, btn, "BackdropTemplate")
+                    slotBg:SetAllPoints(btn)
+                    slotBg:SetFrameLevel(math.max(0, btn:GetFrameLevel() - 1))
+                    ns:ApplyBackdrop(slotBg, t.bgAlt, t.border)
+
                     local icon = btn.icon or btn.Icon or _G[btn:GetName() .. "IconTexture"]
                     if icon then
                         if icon.GetNumMaskTextures and icon.RemoveMaskTexture then
@@ -153,26 +185,30 @@ function ns:InitBags()
                     local count = btn.Count or _G[btn:GetName() .. "Count"]
                     if count then count:SetFont(ns.media.mono, 10, "OUTLINE") end
                     itemButtons[idx] = btn
+                    btnMeta[btn] = { bg = slotBg, bag = bag, slot = slot }
                 end
 
-                if btn.tokyoBag ~= bag then
-                    btn.tokyoBag = bag
-                    -- Never call btn:SetBagID(bag) / write btn.bagID: reading a tainted Lua bagID
-                    -- inside ContainerFrameItemButtonMixin:GetBagID() blocks UseContainerItem().
-                    -- Leave bagID nil so GetBagID() falls back cleanly to self:GetParent():GetID().
-                    btn:SetParent(bagParents[bag])
-                    if btn.tokyoBg then btn.tokyoBg:SetFrameLevel(math.max(0, btn:GetFrameLevel() - 1)) end
-                end
-                if btn.tokyoSlot ~= slot then
-                    btn.tokyoSlot = slot
-                    btn:SetID(slot)
-                end
-                if btn.tokyoIdx ~= idx then
-                    btn.tokyoIdx = idx
-                    btn:ClearAllPoints()
-                    local col = (idx - 1) % COLS
-                    local row = math.floor((idx - 1) / COLS)
-                    btn:SetPoint("TOPLEFT", bagWin, "TOPLEFT", 12 + (col * (SLOT_SIZE + GAP)), -62 - (row * (SLOT_SIZE + GAP)))
+                local meta = btnMeta[btn]
+                if not inCombat then
+                    if meta.bag ~= bag then
+                        meta.bag = bag
+                        btn:SetParent(bagParents[bag])
+                        btn:SetAttribute("bag", bag)
+                        if meta.bg then meta.bg:SetFrameLevel(math.max(0, btn:GetFrameLevel() - 1)) end
+                    end
+                    if meta.slot ~= slot then
+                        meta.slot = slot
+                        btn:SetID(slot)
+                        btn:SetAttribute("slot", slot)
+                    end
+                    if meta.idx ~= idx then
+                        meta.idx = idx
+                        btn:ClearAllPoints()
+                        local col = (idx - 1) % COLS
+                        local row = math.floor((idx - 1) / COLS)
+                        btn:SetPoint("TOPLEFT", bagWin, "TOPLEFT", 12 + (col * (SLOT_SIZE + GAP)), -62 - (row * (SLOT_SIZE + GAP)))
+                    end
+                    if not btn:IsShown() then btn:Show() end
                 end
 
                 slotMap[bag .. ":" .. slot] = btn
@@ -196,7 +232,7 @@ function ns:InitBags()
                         end
                     end
                     local qr, qg, qb = ns:GetQualityColor(info.quality)
-                    ns:SetBorderColor(btn, qr, qg, qb, 1.0)
+                    if meta.bg then ns:SetBorderColor(meta.bg, qr, qg, qb, 1.0) end
 
                     local visible = (filterBag == nil or filterBag == bag)
                     if visible and query ~= "" then
@@ -211,21 +247,21 @@ function ns:InitBags()
                         icon:Hide()
                     end
                     if countTxt then countTxt:Hide() end
-                    ns:SetBorderColor(btn, t.border[1], t.border[2], t.border[3], 0.65)
+                    if meta.bg then ns:SetBorderColor(meta.bg, t.border[1], t.border[2], t.border[3], 0.65) end
                     btn:SetAlpha((query ~= "" or (filterBag ~= nil and filterBag ~= bag)) and 0.20 or 1.0)
                 end
-                if not btn:IsShown() then btn:Show() end
             end
         end
 
-        for i = idx + 1, #itemButtons do
-            itemButtons[i]:Hide()
-        end
-
-        local totalRows = math.max(1, math.ceil(idx / COLS))
-        if lastRows ~= totalRows then
-            lastRows = totalRows
-            bagWin:SetHeight(62 + (totalRows * (SLOT_SIZE + GAP)) + 30)
+        if not inCombat then
+            for i = idx + 1, #itemButtons do
+                itemButtons[i]:Hide()
+            end
+            local totalRows = math.max(1, math.ceil(idx / COLS))
+            if lastRows ~= totalRows then
+                lastRows = totalRows
+                bagWin:SetHeight(62 + (totalRows * (SLOT_SIZE + GAP)) + 30)
+            end
         end
         slotCounter:SetText(string.format("(%d/%d free)", freeSlots, totalSlots))
         goldText:SetText(ns.GetCoinText(GetMoney() or 0))
@@ -279,10 +315,14 @@ function ns:InitBags()
     -- never opens and closes the window on the same keypress.
     local lastChange = -1
     local function SetBagsShown(show)
-        HideBlizzardBags()
+        if not InCombatLockdown() then HideBlizzardBags() end
         local now = GetTime()
         if now == lastChange then return end
         lastChange = now
+        if InCombatLockdown() then
+            ns:Print("Cannot toggle bags during combat.")
+            return
+        end
         if show then
             bagWin:Show()
             RefreshBags()
@@ -335,7 +375,15 @@ function ns:InitBags()
     bagEv:RegisterEvent("BAG_UPDATE_DELAYED")
     bagEv:RegisterEvent("ITEM_LOCK_CHANGED")
     bagEv:RegisterEvent("PLAYER_MONEY")
+    bagEv:RegisterEvent("PLAYER_REGEN_ENABLED")
     bagEv:SetScript("OnEvent", function(_, event, bag, slot)
+        if event == "PLAYER_REGEN_ENABLED" then
+            if pendingCombatRefresh then
+                pendingCombatRefresh = false
+                ScheduleRefresh()
+            end
+            return
+        end
         if not bagWin:IsShown() then return end
         if event == "ITEM_LOCK_CHANGED" then
             if bag and slot then

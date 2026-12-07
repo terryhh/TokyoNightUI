@@ -19,13 +19,18 @@ local function IsFlatTexture(tex)
     return cur == ns.media.flat or (FLAT_TEX_ID ~= nil and cur == FLAT_TEX_ID)
 end
 
-local function EnsureFlatBar(bar)
+local function EnsureFlatBar(bar, soften)
     if IsForbidden(bar) or not bar.SetStatusBarTexture then return end
     local tex = bar:GetStatusBarTexture()
     if not IsFlatTexture(tex) then
         bar:SetStatusBarTexture(ns.media.flat)
         tex = bar:GetStatusBarTexture()
         if tex and not FLAT_TEX_ID then FLAT_TEX_ID = tex:GetTexture() end
+    end
+    -- Gently soften Blizzard's raw neon #FF0000 / #00FF00 fills over our Moon navy
+    -- backdrop without overriding Blizzard's live threat/aggro colours.
+    if soften and tex then
+        tex:SetAlpha(0.76)
     end
 end
 
@@ -125,7 +130,7 @@ local function StyleNameplate(plate, unit)
 
     local hb = unitFrame.healthBar
     if hb and not IsForbidden(hb) then
-        EnsureFlatBar(hb)
+        EnsureFlatBar(hb, true)
         for _, key in ipairs({ "border", "Border", "BorderLeft", "BorderRight", "BorderTop", "BorderBottom" }) do
             if hb[key] and not IsForbidden(hb[key]) then
                 hb[key]:SetAlpha(0)
