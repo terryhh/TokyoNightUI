@@ -9,7 +9,6 @@ function ns:InitTooltips()
         ItemRefTooltip,
         ShoppingTooltip1,
         ShoppingTooltip2,
-        WorldMapTooltip,
     }
 
     -- Tooltip text uses the TokyoNight font (font objects are shared by all tooltips).

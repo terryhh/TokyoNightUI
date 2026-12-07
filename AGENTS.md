@@ -1,0 +1,19 @@
+# TokyoNightUI Project Rules
+
+## Target Client: World of Warcraft: Forever ONLY
+- **Support World of Warcraft: Forever (`Interface: 16001`, modern 12.x engine) exclusively.**
+- **Do NOT add legacy Classic 1.x / pre-10.x fallback code** (no `MainMenuBar`, `CastingBarFrame`, `PetActionBarFrame`, `StanceBarFrame`, `MultiCastActionBarFrame`, `SortBags`, `GetWatchedFactionInfo`, `GetMouseFocus`, `WorldMapTooltip`, `MinimapBorderTop`, `MiniMapTracking`, etc.).
+- Use modern 12.x APIs directly (`C_Container`, `C_Item`, `C_CurrencyInfo`, `C_Reputation`, `C_NamePlate`, `C_EditMode`, `C_UnitAuras`, `GetMouseFoci`, `TooltipDataProcessor`, `EventRegistry`, `NineSlice`).
+
+## Modern 12.x Combat Safety & Taint Rules
+- **Secret values (`issecretvalue`):** Always guard combat values (`UnitClass`, `UnitPowerType`, `UnitReaction`, `UnitIsConnected`, `UnitIsDeadOrGhost`, `UnitIsUnit`, chat text, frame sizes) with `ns:IsSecret(v)` before comparing or doing arithmetic.
+- **No `BackdropTemplate` on Blizzard combat/secret-sized frames** (nameplates, party/raid frames, etc.): `Backdrop.lua:OnSizeChanged` calls `GetSize()` and errors when dimensions are secret numbers. Use pure C-anchored `Frame` + fill/edge `Texture`s instead.
+- **No tainting Blizzard frames:**
+  - Never write custom fields onto Blizzard protected/combat frames; track overlays in local weak tables (`setmetatable({}, { __mode = "k" })`).
+  - Never call `HookScript` on Blizzard frames; use `hooksecurefunc` post-hooks or isolated event/poll frames.
+  - Never add addon frames to `UISpecialFrames` (taints Esc menu / Edit Mode); use `ns:CloseOnEscape` (separate non-protected listener frame).
+  - For clickable bag/item slots, use `SecureActionButtonTemplate` with `useOnKeyDown = false`, `type2 = "item"`, and `item2 = bag .. " " .. slot` so right-click runs Blizzard's untainted `UseContainerItem` regardless of the `ActionButtonUseKeyDown` CVar.
+
+## Design Philosophy
+- **Minimalistic TokyoNight Moon HUD:** Flat tiles, 1px borders, JetBrains Mono on crisp 2D UI elements (keep native proportional font on 3D-scaled world nameplates), 70% dark-glass default panel opacity.
+- **Restyle in place, don't replace:** Keep Blizzard's native frames and Edit Mode layout intact wherever possible; focus on the always-on HUD rather than skinning popup menus (Talents, Spellbook, Professions, Communities, World Map).

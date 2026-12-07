@@ -21,7 +21,7 @@ Flat tiles with 1px borders, JetBrains Mono everywhere, a lualine-style statusli
 - **Party and raid frames:** flat Moon class & power fills, crisp 1px borders, mono names and monochrome role icons — debuffs, dispels, absorbs, heal prediction, private auras, range and aggro all stay live
 - **Buffs and debuffs:** native frames tucked top centre under the statusline (until you move them in Edit Mode), always live in combat
 - **Swing timers & Cooldown Manager:** slim 15px flat Moon swing timer bars (main hand / off hand / ranged) and square Moon cooldown icons
-- **Tooltips, chat, nameplates and minimap:** flat TokyoNight nameplates with subtle cyan target borders, channel-colored chat edit box, optional idle chat fade, and a clean square minimap with top-left mono clock and hover-faded buttons
+- **Tooltips, chat, nameplates and minimap:** flat TokyoNight nameplates with subtle cyan target borders and enlarged (`1.25x`) high-contrast mob debuff timers, channel-colored chat edit box, optional idle chat fade, and a clean square minimap with top-left mono clock and hover-faded buttons
 - **LibSharedMedia-3.0 support:** registers `TokyoNight Mono` and `TokyoNight Flat` automatically for Details!, BigWigs, Questie and other addons
 
 ## Quality of life

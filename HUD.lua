@@ -1,7 +1,7 @@
 local _, ns = ...
 
 local function RestylePlayerCastBar(t)
-    local sb = PlayerCastingBarFrame or CastingBarFrame
+    local sb = PlayerCastingBarFrame
     if not sb then return end
 
     local function ApplyStyle(isChannel)
@@ -144,9 +144,6 @@ function ns:InitHUD()
 
     if Minimap then
         Minimap:SetMaskTexture(ns.media.flat)
-        if MinimapBackdrop then MinimapBackdrop:Hide() end
-        if MinimapBorderTop then MinimapBorderTop:Hide() end
-        if MinimapBorder then MinimapBorder:Hide() end
         -- Strip the faint circular compass / blob ring inside the square minimap.
         if MinimapCompassTexture then
             MinimapCompassTexture:SetTexture(nil)
@@ -247,7 +244,6 @@ function ns:InitHUD()
             MarkKeep(mmBorder)
             MarkKeep(Minimap)
             MarkKeep(QueueStatusButton)
-            MarkKeep(MiniMapMailFrame)
             if MinimapCluster then
                 MarkKeep(MinimapCluster.MinimapContainer)
                 MarkKeep(MinimapCluster.IndicatorFrame)
@@ -269,10 +265,6 @@ function ns:InitHUD()
                     AddonCompartmentFrame,
                     MinimapCluster and MinimapCluster.Tracking,
                     MinimapCluster and MinimapCluster.InstanceDifficulty,
-                    MiniMapWorldMapButton,
-                    MinimapToggleButton,
-                    MiniMapTracking,
-                    MiniMapTrackingButton,
                     TimeManagerClockButton and (not TokyoNightUIDB.hideMinimapHeader) and TimeManagerClockButton or nil,
                 }) do
                     Add(b)
@@ -371,20 +363,13 @@ function ns:InitHUD()
         }
 
         local function GetWatchedRep()
-            if C_Reputation and C_Reputation.GetWatchedFactionData then
-                local d = C_Reputation.GetWatchedFactionData()
-                if d and d.name and d.name ~= "" then
-                    local minVal = d.currentReactionThreshold or 0
-                    local maxVal = d.nextReactionThreshold or 0
-                    local curVal = d.currentStanding or 0
-                    local standing = STANDING_LABELS[d.reaction] or ""
-                    return d.name, standing, curVal - minVal, math.max(1, maxVal - minVal)
-                end
-            elseif GetWatchedFactionInfo then
-                local name, reaction, minVal, maxVal, curVal = GetWatchedFactionInfo()
-                if name and name ~= "" then
-                    return name, STANDING_LABELS[reaction] or "", curVal - minVal, math.max(1, maxVal - minVal)
-                end
+            local d = C_Reputation.GetWatchedFactionData()
+            if d and d.name and d.name ~= "" then
+                local minVal = d.currentReactionThreshold or 0
+                local maxVal = d.nextReactionThreshold or 0
+                local curVal = d.currentStanding or 0
+                local standing = STANDING_LABELS[d.reaction] or ""
+                return d.name, standing, curVal - minVal, math.max(1, maxVal - minVal)
             end
         end
 

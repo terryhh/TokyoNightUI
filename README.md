@@ -43,7 +43,7 @@ TokyoNightUI is lightweight and built for dungeons and battlegrounds. It **resty
 - **Party and raid frames:** Blizzard's raid-style frames with flat Moon fills, 1px borders and mono names. Debuffs, dispels, absorbs, heal prediction, private auras, range, role and aggro all stay live.
 - **Buffs and debuffs:** Blizzard's native buff and debuff frames tucked top centre under the statusline (until you move them in Edit Mode), always live in combat.
 - **Swing timers & Cooldown Manager:** Blizzard's native swing timers (slim 15px flat Moon bars, colour-coded for main hand / off hand / ranged) and Cooldown Manager icons restyled in place.
-- **Tooltips, chat, nameplates and minimap:** flat TokyoNight nameplates with subtle cyan target borders; channel-colored chat input borders and optional idle backdrop fade; clean square minimap with hover-faded buttons and optional hidden duplicate header.
+- **Tooltips, chat, nameplates and minimap:** flat TokyoNight nameplates with subtle cyan target borders and enlarged (`1.25x`) high-contrast mob debuff timers; channel-colored chat input borders and optional idle backdrop fade; clean square minimap with hover-faded buttons and optional hidden duplicate header.
 - **LibSharedMedia-3.0 support:** automatically registers `TokyoNight Mono` and `TokyoNight Flat` when LibSharedMedia is installed so other addons match seamlessly.
 
 **Quality of life**

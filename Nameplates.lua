@@ -6,6 +6,8 @@ local _, ns = ...
 
 local plateOverlays = setmetatable({}, { __mode = "k" })
 local styledPlates = setmetatable({}, { __mode = "k" })
+local styledPlateAuras = setmetatable({}, { __mode = "k" })
+local hookedBuffFrames = setmetatable({}, { __mode = "k" })
 local FLAT_TEX_ID
 
 local function IsForbidden(f)
@@ -122,6 +124,78 @@ local function UpdatePlateTargetHighlight(plate, unit)
     end
 end
 
+local function SkinPlateAura(aura, t)
+    if IsForbidden(aura) then return end
+    local icon = aura.Icon or aura.icon
+    if not icon or IsForbidden(icon) or not icon.SetTexCoord then return end
+
+    if not styledPlateAuras[aura] then
+        styledPlateAuras[aura] = true
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        if icon.GetNumMaskTextures and icon.RemoveMaskTexture then
+            for i = icon:GetNumMaskTextures(), 1, -1 do
+                local m = icon:GetMaskTexture(i)
+                if m then icon:RemoveMaskTexture(m) end
+            end
+        end
+        if aura.Border and not IsForbidden(aura.Border) then
+            aura.Border:SetAlpha(0)
+        end
+        -- Crisp 1px pure-C border around each nameplate debuff icon.
+        local b = EnsureBarOverlay(aura, t)
+        SetOverlayBorder(b, t.amber, 0.95, 1)
+    end
+
+    local cd = aura.Cooldown or aura.cooldown
+    if cd and not IsForbidden(cd) then
+        if cd.SetSwipeColor then cd:SetSwipeColor(0, 0, 0, 0.65) end
+        for _, r in ipairs({ cd:GetRegions() }) do
+            if r and r:IsObjectType("FontString") then
+                r:SetFont(ns.media.mono, 12, "OUTLINE")
+                r:SetShadowOffset(1, -1)
+                r:SetShadowColor(0, 0, 0, 1)
+                r:SetTextColor(1, 0.94, 0.55, 1)
+            end
+        end
+    end
+    local count = aura.CountFrame and aura.CountFrame.Count or aura.Count or aura.count
+    if count and not IsForbidden(count) and count.SetFont then
+        count:SetFont(ns.media.mono, 10, "OUTLINE")
+        count:SetTextColor(1, 1, 1, 1)
+    end
+end
+
+local function StylePlateBuffFrame(bf, t)
+    if IsForbidden(bf) then return end
+    -- Scale up nameplate debuffs so your DoTs/CCs on mobs read clearly at a glance.
+    if bf.SetScale and math.abs((bf:GetScale() or 1) - 1.25) > 0.01 then
+        pcall(bf.SetScale, bf, 1.25)
+    end
+    if bf.buffPool and bf.buffPool.EnumerateActive then
+        for aura in bf.buffPool:EnumerateActive() do
+            pcall(SkinPlateAura, aura, t)
+        end
+    end
+    if bf.GetChildren then
+        for _, child in ipairs({ bf:GetChildren() }) do
+            if child and not IsForbidden(child) and (child.Icon or child.icon) then
+                pcall(SkinPlateAura, child, t)
+            end
+        end
+    end
+    if not hookedBuffFrames[bf] then
+        hookedBuffFrames[bf] = true
+        for _, fnName in ipairs({ "UpdateBuffs", "UpdateAnchor", "Layout" }) do
+            if bf[fnName] then
+                hooksecurefunc(bf, fnName, function(self)
+                    pcall(StylePlateBuffFrame, self, ns:GetTheme())
+                end)
+                break
+            end
+        end
+    end
+end
+
 local function StyleNameplate(plate, unit)
     if IsForbidden(plate) then return end
     local unitFrame = plate.UnitFrame
@@ -212,6 +286,11 @@ local function StyleNameplate(plate, unit)
         end
     end
 
+    -- Restyle & enlarge your debuffs above the mob's nameplate (always live in combat).
+    if unitFrame.BuffFrame then
+        pcall(StylePlateBuffFrame, unitFrame.BuffFrame, t)
+    end
+
     UpdatePlateTargetHighlight(plate, unit)
 end
 
@@ -227,11 +306,15 @@ function ns:InitNameplates()
     local npWatcher = CreateFrame("Frame")
     npWatcher:RegisterEvent("NAME_PLATE_UNIT_ADDED")
     npWatcher:RegisterEvent("PLAYER_TARGET_CHANGED")
+    npWatcher:RegisterUnitEvent("UNIT_AURA", "target")
     npWatcher:SetScript("OnEvent", function(_, event, unit)
         if event == "NAME_PLATE_UNIT_ADDED" then
-            if C_NamePlate and C_NamePlate.GetNamePlateForUnit then
-                local plate = C_NamePlate.GetNamePlateForUnit(unit)
-                if plate then pcall(StyleNameplate, plate, unit) end
+            local plate = C_NamePlate.GetNamePlateForUnit(unit)
+            if plate then pcall(StyleNameplate, plate, unit) end
+        elseif event == "UNIT_AURA" then
+            local plate = C_NamePlate.GetNamePlateForUnit("target")
+            if plate and not IsForbidden(plate) and plate.UnitFrame and plate.UnitFrame.BuffFrame then
+                pcall(StylePlateBuffFrame, plate.UnitFrame.BuffFrame, ns:GetTheme())
             end
         elseif event == "PLAYER_TARGET_CHANGED" then
             RefreshAllTargetHighlights()

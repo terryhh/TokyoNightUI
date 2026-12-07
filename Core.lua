@@ -1075,7 +1075,7 @@ SlashCmdList["TOKYONIGHTUI"] = function(msg)
     elseif msg == "layout" or msg == "editmode" or msg == "export" then
         ns:OpenLayoutModal()
     elseif msg == "inspect" then
-        local foci = GetMouseFoci and GetMouseFoci() or { GetMouseFocus and GetMouseFocus() }
+        local foci = GetMouseFoci()
         local f = foci and foci[1]
         if not f then
             ns:Print("Nothing under the mouse. Hover a frame and type /tnui inspect again.")

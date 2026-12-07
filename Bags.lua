@@ -71,11 +71,7 @@ function ns:InitBags()
     placeholder:SetTextColor(t.textMuted[1], t.textMuted[2], t.textMuted[3])
 
     local sortBtn = FlatButton(bagWin, "Sort", 62, 22, function()
-        if C_Container and C_Container.SortBags then
-            C_Container.SortBags()
-        elseif SortBags then
-            SortBags()
-        end
+        C_Container.SortBags()
     end)
     sortBtn:SetPoint("LEFT", searchBox, "RIGHT", 6, 0)
 
@@ -120,39 +116,74 @@ function ns:InitBags()
         local freeSlots, totalSlots = 0, 0
 
         for bag = 0, MAX_BAG do
-            local numSlots = (C_Container and C_Container.GetContainerNumSlots(bag)) or 0
+            local numSlots = C_Container.GetContainerNumSlots(bag) or 0
             totalSlots = totalSlots + numSlots
             for slot = 1, numSlots do
                 idx = idx + 1
                 local btn = itemButtons[idx]
                 if not btn then
                     if inCombat then break end
-                    -- Inherit SecureActionButtonTemplate AFTER ContainerFrameItemButtonTemplate
-                    -- so right-click uses Blizzard's untainted SecureActionButton_OnClick
-                    -- (type2="item", bag, slot -> UseContainerItem) without taint blocks.
-                    btn = CreateFrame("ItemButton", "TokyoNightBagItem" .. idx, bagParents[bag], "ContainerFrameItemButtonTemplate, SecureActionButtonTemplate")
+                    -- Pure SecureActionButtonTemplate: right-click runs Blizzard's untainted
+                    -- SecureActionButton_OnClick (type2="item", item2="bag slot" -> UseContainerItem).
+                    -- Explicit useOnKeyDown=false ensures RightButtonUp always fires on 12.x
+                    -- regardless of the ActionButtonUseKeyDown CVar.
+                    btn = CreateFrame("Button", "TokyoNightBagItem" .. idx, bagParents[bag], "SecureActionButtonTemplate")
                     btn:SetSize(SLOT_SIZE, SLOT_SIZE)
                     btn:RegisterForDrag("LeftButton")
                     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+                    btn:SetAttribute("useOnKeyDown", false)
                     btn:SetAttribute("type2", "item")
+                    btn:SetAttribute("item2", bag .. " " .. slot)
                     btn:SetAttribute("bag", bag)
                     btn:SetAttribute("slot", slot)
 
-                    -- Left-click pickup / modified click (Shift link/split, Ctrl dressup).
+                    local function IsContainerInteractionOpen()
+                        return (MerchantFrame and MerchantFrame:IsShown())
+                            or (SendMailFrame and SendMailFrame:IsShown())
+                            or (TradeFrame and TradeFrame:IsShown())
+                            or (BankFrame and BankFrame:IsShown())
+                            or (GuildBankFrame and GuildBankFrame:IsShown())
+                    end
+
+                    -- When a vendor/mail/trade/bank window is open (out of combat), pause
+                    -- SecureActionButton's type2="item" (which always uses/equips) so
+                    -- PostClick runs C_Container.UseContainerItem() to sell/mail/deposit.
+                    btn:SetScript("PreClick", function(self, button)
+                        if button ~= "RightButton" or InCombatLockdown() then return end
+                        if IsContainerInteractionOpen() then
+                            self:SetAttribute("type2", nil)
+                        else
+                            self:SetAttribute("type2", "item")
+                        end
+                    end)
+
+                    -- Left-click pickup / modified click; right-click sell/mail/trade/deposit.
                     btn:SetScript("PostClick", function(self, button)
-                        if button ~= "LeftButton" then return end
                         local m = btnMeta[self]
                         local b = (m and m.bag) or self:GetParent():GetID()
                         local s = (m and m.slot) or self:GetID()
+                        if button == "RightButton" then
+                            if not InCombatLockdown() and IsContainerInteractionOpen() then
+                                C_Container.UseContainerItem(b, s)
+                                self:SetAttribute("type2", "item")
+                            end
+                            return
+                        end
+                        if button ~= "LeftButton" then return end
                         if IsModifiedClick() then
-                            if HandleModifiedItemClick then
-                                local link = C_Container and C_Container.GetContainerItemLink(b, s)
-                                if link and HandleModifiedItemClick(link) then return end
+                            local link = C_Container.GetContainerItemLink(b, s)
+                            if link and HandleModifiedItemClick(link) then return end
+                            if IsModifiedClick("SPLITSTACK") and StackSplitFrame then
+                                local info = C_Container.GetContainerItemInfo(b, s)
+                                if info and info.stackCount and info.stackCount > 1 and not info.isLocked then
+                                    self.SplitStack = function(_, split)
+                                        C_Container.SplitContainerItem(b, s, split)
+                                    end
+                                    StackSplitFrame:OpenStackSplitFrame(info.stackCount, self, "BOTTOMRIGHT", "TOPRIGHT")
+                                    return
+                                end
                             end
-                            if ContainerFrameItemButtonMixin and ContainerFrameItemButtonMixin.OnModifiedClick then
-                                pcall(ContainerFrameItemButtonMixin.OnModifiedClick, self, button)
-                            end
-                        elseif C_Container and C_Container.PickupContainerItem then
+                        else
                             C_Container.PickupContainerItem(b, s)
                         end
                     end)
@@ -161,25 +192,21 @@ function ns:InitBags()
                         local m = btnMeta[self]
                         local b = (m and m.bag) or self:GetParent():GetID()
                         local s = (m and m.slot) or self:GetID()
-                        if C_Container and C_Container.PickupContainerItem then
-                            C_Container.PickupContainerItem(b, s)
-                        end
+                        C_Container.PickupContainerItem(b, s)
                     end)
 
                     btn:SetScript("OnReceiveDrag", function(self)
                         local m = btnMeta[self]
                         local b = (m and m.bag) or self:GetParent():GetID()
                         local s = (m and m.slot) or self:GetID()
-                        if C_Container and C_Container.PickupContainerItem then
-                            C_Container.PickupContainerItem(b, s)
-                        end
+                        C_Container.PickupContainerItem(b, s)
                     end)
 
                     local function ShowSlotTooltip(self)
                         local m = btnMeta[self]
                         local b = (m and m.bag) or self:GetParent():GetID()
                         local s = (m and m.slot) or self:GetID()
-                        local info = C_Container and C_Container.GetContainerItemInfo(b, s)
+                        local info = C_Container.GetContainerItemInfo(b, s)
                         if not info then
                             GameTooltip:Hide()
                             return
@@ -190,15 +217,11 @@ function ns:InitBags()
                         if CursorUpdate then pcall(CursorUpdate, self) end
                     end
 
-                    -- Override UpdateTooltip too: GameTooltip's 0.2s OnUpdate calls
-                    -- owner:UpdateTooltip(), which otherwise falls back to Blizzard's
-                    -- ContainerFrameItemButtonMixin and hides the tooltip.
                     btn.UpdateTooltip = ShowSlotTooltip
                     btn:SetScript("OnEnter", ShowSlotTooltip)
-
                     btn:SetScript("OnLeave", function()
                         GameTooltip:Hide()
-                        if ResetCursor then ResetCursor() end
+                        ResetCursor()
                     end)
 
                     local slotBg = CreateFrame("Frame", nil, btn, "BackdropTemplate")
@@ -206,45 +229,50 @@ function ns:InitBags()
                     slotBg:SetFrameLevel(math.max(0, btn:GetFrameLevel() - 1))
                     ns:ApplyBackdrop(slotBg, t.bgAlt, t.border)
 
-                    local icon = btn.icon or btn.Icon or _G[btn:GetName() .. "IconTexture"]
-                    if icon then
-                        if icon.GetNumMaskTextures and icon.RemoveMaskTexture then
-                            for i = icon:GetNumMaskTextures(), 1, -1 do
-                                local m = icon:GetMaskTexture(i)
-                                if m then icon:RemoveMaskTexture(m) end
-                            end
-                        end
-                        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-                        icon:ClearAllPoints()
-                        icon:SetPoint("TOPLEFT", 1, -1)
-                        icon:SetPoint("BOTTOMRIGHT", -1, 1)
-                    end
-                    local normal = btn.NormalTexture or (btn.GetNormalTexture and btn:GetNormalTexture())
-                    if normal then normal:SetAlpha(0) end
-                    if btn.SlotBackground then btn.SlotBackground:SetAlpha(0) end
-                    if btn.IconBorder then btn.IconBorder:SetAlpha(0) end
-                    if btn.NewItemTexture then btn.NewItemTexture:SetAlpha(0) end
-                    if btn.BattlepayItemTexture then btn.BattlepayItemTexture:SetAlpha(0) end
-                    if btn.flashAnim then btn.flashAnim:Stop() end
-                    if btn.newitemglowAnim then btn.newitemglowAnim:Stop() end
-                    local count = btn.Count or _G[btn:GetName() .. "Count"]
-                    if count then count:SetFont(ns.media.mono, 10, "OUTLINE") end
+                    local icon = btn:CreateTexture(nil, "ARTWORK")
+                    icon:SetPoint("TOPLEFT", 1, -1)
+                    icon:SetPoint("BOTTOMRIGHT", -1, 1)
+                    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+                    local hl = btn:CreateTexture(nil, "HIGHLIGHT")
+                    hl:SetPoint("TOPLEFT", 1, -1)
+                    hl:SetPoint("BOTTOMRIGHT", -1, 1)
+                    hl:SetTexture(ns.media.flat)
+                    hl:SetVertexColor(t.accent[1], t.accent[2], t.accent[3], 0.22)
+
+                    local cd = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+                    cd:SetPoint("TOPLEFT", 1, -1)
+                    cd:SetPoint("BOTTOMRIGHT", -1, 1)
+
+                    local count = btn:CreateFontString(nil, "OVERLAY")
+                    count:SetFont(ns.media.mono, 10, "OUTLINE")
+                    count:SetShadowOffset(1, -1)
+                    count:SetShadowColor(0, 0, 0, 0.9)
+                    count:SetPoint("BOTTOMRIGHT", -2, 2)
+                    count:SetTextColor(1, 1, 1)
+
                     itemButtons[idx] = btn
-                    btnMeta[btn] = { bg = slotBg, bag = bag, slot = slot }
+                    btnMeta[btn] = { bg = slotBg, icon = icon, count = count, cd = cd, bag = bag, slot = slot }
                 end
 
                 local meta = btnMeta[btn]
                 if not inCombat then
+                    local coordChanged = false
                     if meta.bag ~= bag then
                         meta.bag = bag
                         btn:SetParent(bagParents[bag])
                         btn:SetAttribute("bag", bag)
                         if meta.bg then meta.bg:SetFrameLevel(math.max(0, btn:GetFrameLevel() - 1)) end
+                        coordChanged = true
                     end
                     if meta.slot ~= slot then
                         meta.slot = slot
                         btn:SetID(slot)
                         btn:SetAttribute("slot", slot)
+                        coordChanged = true
+                    end
+                    if coordChanged then
+                        btn:SetAttribute("item2", bag .. " " .. slot)
                     end
                     if meta.idx ~= idx then
                         meta.idx = idx
@@ -258,23 +286,23 @@ function ns:InitBags()
 
                 slotMap[bag .. ":" .. slot] = btn
 
-                local info = C_Container and C_Container.GetContainerItemInfo(bag, slot)
-                local icon = btn.icon or btn.Icon or _G[btn:GetName() .. "IconTexture"]
-                local countTxt = btn.Count or _G[btn:GetName() .. "Count"]
+                local info = C_Container.GetContainerItemInfo(bag, slot)
+                local icon = meta.icon
+                local countTxt = meta.count
 
                 if info and info.iconFileID then
-                    if icon then
-                        icon:SetTexture(info.iconFileID)
-                        icon:SetDesaturated(info.isLocked and true or false)
-                        icon:Show()
+                    icon:SetTexture(info.iconFileID)
+                    icon:SetDesaturated(info.isLocked and true or false)
+                    icon:Show()
+                    if info.stackCount and info.stackCount > 1 then
+                        countTxt:SetText(info.stackCount)
+                        countTxt:Show()
+                    else
+                        countTxt:Hide()
                     end
-                    if countTxt then
-                        if info.stackCount and info.stackCount > 1 then
-                            countTxt:SetText(info.stackCount)
-                            countTxt:Show()
-                        else
-                            countTxt:Hide()
-                        end
+                    if meta.cd then
+                        local start, duration, enable = C_Container.GetContainerItemCooldown(bag, slot)
+                        CooldownFrame_Set(meta.cd, start, duration, enable)
                     end
                     local qr, qg, qb = ns:GetQualityColor(info.quality)
                     if meta.bg then ns:SetBorderColor(meta.bg, qr, qg, qb, 1.0) end
@@ -287,11 +315,10 @@ function ns:InitBags()
                     btn:SetAlpha(visible and 1.0 or 0.20)
                 else
                     freeSlots = freeSlots + 1
-                    if icon then
-                        icon:SetDesaturated(false)
-                        icon:Hide()
-                    end
-                    if countTxt then countTxt:Hide() end
+                    icon:SetDesaturated(false)
+                    icon:Hide()
+                    countTxt:Hide()
+                    if meta.cd then CooldownFrame_Clear(meta.cd) end
                     if meta.bg then ns:SetBorderColor(meta.bg, t.border[1], t.border[2], t.border[3], 0.65) end
                     btn:SetAlpha((query ~= "" or (filterBag ~= nil and filterBag ~= bag)) and 0.20 or 1.0)
                 end
@@ -422,6 +449,7 @@ function ns:InitBags()
 
     local bagEv = CreateFrame("Frame")
     bagEv:RegisterEvent("BAG_UPDATE_DELAYED")
+    bagEv:RegisterEvent("BAG_UPDATE_COOLDOWN")
     bagEv:RegisterEvent("ITEM_LOCK_CHANGED")
     bagEv:RegisterEvent("PLAYER_MONEY")
     bagEv:RegisterEvent("PLAYER_REGEN_ENABLED")
@@ -437,12 +465,10 @@ function ns:InitBags()
         if event == "ITEM_LOCK_CHANGED" then
             if bag and slot then
                 local btn = slotMap[bag .. ":" .. slot]
-                if btn then
-                    local icon = btn.icon or btn.Icon or _G[btn:GetName() .. "IconTexture"]
-                    if icon then
-                        local info = C_Container and C_Container.GetContainerItemInfo(bag, slot)
-                        icon:SetDesaturated(info and info.isLocked and true or false)
-                    end
+                local meta = btn and btnMeta[btn]
+                if meta and meta.icon then
+                    local info = C_Container.GetContainerItemInfo(bag, slot)
+                    meta.icon:SetDesaturated(info and info.isLocked and true or false)
                 end
             end
             return

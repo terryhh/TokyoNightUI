@@ -103,12 +103,31 @@ function ns:InitUnitFrames()
         end
     end
 
+    local auraSkinned = setmetatable({}, { __mode = "k" })
+    local auraBorders = setmetatable({}, { __mode = "k" })
+
+    local function EnsureAuraBorder(btn)
+        local b = auraBorders[btn]
+        if not b then
+            b = CreateFrame("Frame", nil, btn)
+            b:SetPoint("TOPLEFT", btn, "TOPLEFT", -1, 1)
+            b:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 1, -1)
+            b:SetFrameLevel(math.max(0, (btn:GetFrameLevel() or 1) - 1))
+            local tex = b:CreateTexture(nil, "BACKGROUND")
+            tex:SetAllPoints()
+            tex:SetTexture(ns.media.flat)
+            b._fill = tex
+            auraBorders[btn] = b
+        end
+        return b
+    end
+
     local function SkinAuraButton(btn)
-        if not btn then return end
+        if not btn or (btn.IsForbidden and btn:IsForbidden()) then return end
         local icon = btn.Icon or btn.icon
         if not icon or not icon.IsObjectType or not icon:IsObjectType("Texture") then return end
-        if not btn.tokyoAuraSkinned then
-            btn.tokyoAuraSkinned = true
+        if not auraSkinned[btn] then
+            auraSkinned[btn] = true
             icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
             if icon.GetNumMaskTextures and icon.RemoveMaskTexture then
                 for i = icon:GetNumMaskTextures(), 1, -1 do
@@ -116,10 +135,41 @@ function ns:InitUnitFrames()
                     if m then icon:RemoveMaskTexture(m) end
                 end
             end
-            StyleFontRegions(btn, 9, 0)
         end
-        if not btn.tokyoBorder and not InCombatLockdown() then
-            btn.tokyoBorder = ns:AddBorder(btn, t.border)
+
+        -- Crisp high-contrast gold-white countdown timers & darker swipe on target debuffs/buffs.
+        local cd = btn.Cooldown or btn.cooldown
+        if cd then
+            if cd.SetSwipeColor then cd:SetSwipeColor(0, 0, 0, 0.65) end
+            for _, r in ipairs({ cd:GetRegions() }) do
+                if r and r:IsObjectType("FontString") then
+                    r:SetFont(ns.media.mono, 12, "OUTLINE")
+                    r:SetShadowOffset(1, -1)
+                    r:SetShadowColor(0, 0, 0, 1)
+                    r:SetTextColor(1, 0.94, 0.55, 1)
+                end
+            end
+        end
+        local count = btn.Count or btn.count
+        if count and count.SetFont then
+            Mono(count, 10)
+            count:SetTextColor(1, 1, 1, 1)
+        end
+
+        -- Highlight debuffs with a crisp coral-red border (preserving Blizzard's dispel tint
+        -- if present) and buffs with subtle Moon indigo.
+        local b = EnsureAuraBorder(btn)
+        local isDebuff = btn.Border and btn.Border:IsShown()
+        if isDebuff then
+            local br, bg, bb = btn.Border:GetVertexColor()
+            if br and not ns:IsSecret(br) and (br > 0.05 or bg > 0.05 or bb > 0.05) then
+                b._fill:SetVertexColor(br, bg, bb, 1)
+            else
+                b._fill:SetVertexColor(t.red[1], t.red[2], t.red[3], 1)
+            end
+            btn.Border:SetAlpha(0)
+        else
+            b._fill:SetVertexColor(t.border[1], t.border[2], t.border[3], 1)
         end
     end
 

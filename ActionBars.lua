@@ -187,15 +187,13 @@ local function StripBarDividers(bar)
 end
 
 local function StripBarArt()
-    for _, bar in ipairs({ MainActionBar, MainMenuBar }) do
-        if bar then
-            StripBarDividers(bar)
-            if bar.UpdateDividers then
-                hooksecurefunc(bar, "UpdateDividers", StripBarDividers)
-            end
-            if bar.UpdateGridLayout then
-                hooksecurefunc(bar, "UpdateGridLayout", StripBarDividers)
-            end
+    if MainActionBar then
+        StripBarDividers(MainActionBar)
+        if MainActionBar.UpdateDividers then
+            hooksecurefunc(MainActionBar, "UpdateDividers", StripBarDividers)
+        end
+        if MainActionBar.UpdateGridLayout then
+            hooksecurefunc(MainActionBar, "UpdateGridLayout", StripBarDividers)
         end
     end
 end
@@ -393,7 +391,7 @@ function ns:InitActionBars()
     -- owns positioning, sizing, rows/columns, and drag-and-drop. Optional combat fade only adjusts alpha
     -- across all action bars (1-8, pet, stance, cooldown viewers) and reveals on combat, target, or mouseover.
     for _, bar in ipairs({
-        MainActionBar or MainMenuBar,
+        MainActionBar,
         MultiBarBottomLeft,
         MultiBarBottomRight,
         MultiBarRight,
@@ -402,10 +400,9 @@ function ns:InitActionBars()
         MultiBar6,
         MultiBar7,
         MultiBar8,
-        PetActionBar or PetActionBarFrame,
-        StanceBar or StanceBarFrame,
+        PetActionBar,
+        StanceBar,
         PossessActionBar,
-        MultiCastActionBarFrame,
         TotemFrame,
         EssentialCooldownViewer,
         UtilityCooldownViewer,
