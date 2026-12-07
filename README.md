@@ -16,18 +16,22 @@ TokyoNightUI is lightweight and built for dungeons and battlegrounds. It **resty
 
 ## Screenshots
 
-| Statusline & buffs | Minimap & XP |
+| Statusline & buffs | Clean minimap & XP/Rep bar |
 | :---: | :---: |
-| ![Statusline and buffs](docs/screenshots/statusline.png) | ![Minimap and XP bar](docs/screenshots/minimap.jpg) |
-| **Bag & tooltips** | **Control Center (`/tnui`)** |
-| ![Bag and item tooltip](docs/screenshots/bags.jpg) | ![Control Center](docs/screenshots/config.jpg) |
+| ![Statusline and buffs](docs/screenshots/statusline.png) | ![Clean minimap and XP bar](docs/screenshots/minimap.jpg) |
+| **Action bars, cooldowns & unit frames** | **Party frames** |
+| ![Action bars and unit frames](docs/screenshots/bars.jpg) | ![Party frames](docs/screenshots/party.png) |
+| **Chat (channel-colored input)** | **Bag & tooltips** |
+| ![Chat with channel border](docs/screenshots/chat.jpg) | ![Bag and item tooltip](docs/screenshots/bags.jpg) |
+| **Out-of-combat fade (opt-in)** | **Control Center (`/tnui`)** |
+| ![Minimal out-of-combat fade](docs/screenshots/idle.jpg) | ![Control Center](docs/screenshots/config.jpg) |
 
 ---
 
 ## Features
 
 **Look**
-- **TokyoNight Moon** theme by default (Storm, Obsidian and Daybreak also included), matching folke/tokyonight.nvim
+- **TokyoNight Moon** theme by default (Storm, Obsidian and Daybreak also included), matching folke/tokyonight.nvim, with a live **panel opacity** slider (default 70% dark glass) in `/tnui`
 - **JetBrains Mono** throughout: frames, chat, tooltips, timers (bundled, SIL OFL)
 - Class and power colours drawn from the Moon palette
 - **Statusline** at the top: zone (green friendly, red hostile, yellow contested, teal sanctuary), coordinates, FPS, latency and gold
@@ -38,13 +42,14 @@ TokyoNightUI is lightweight and built for dungeons and battlegrounds. It **resty
 - **Cast bars:** Blizzard's native `PlayerCastingBarFrame` and enemy cast bars restyled flat in Moon colours.
 - **Party and raid frames:** Blizzard's raid-style frames with flat Moon fills, 1px borders and mono names. Debuffs, dispels, absorbs, heal prediction, private auras, range, role and aggro all stay live.
 - **Buffs and debuffs:** Blizzard's native buff and debuff frames tucked top centre under the statusline (until you move them in Edit Mode), always live in combat.
-- **Swing timers & Cooldown Manager:** Blizzard's native swing timers (slim 12px flat Moon bars, colour-coded for main hand / off hand / ranged) and Cooldown Manager icons restyled in place.
-- **Tooltips, chat, nameplates and the minimap header**
+- **Swing timers & Cooldown Manager:** Blizzard's native swing timers (slim 15px flat Moon bars, colour-coded for main hand / off hand / ranged) and Cooldown Manager icons restyled in place.
+- **Tooltips, chat, nameplates and minimap:** flat TokyoNight nameplates with subtle cyan target borders; channel-colored chat input borders and optional idle backdrop fade; clean square minimap with hover-faded buttons and optional hidden duplicate header.
+- **LibSharedMedia-3.0 support:** automatically registers `TokyoNight Mono` and `TokyoNight Flat` when LibSharedMedia is installed so other addons match seamlessly.
 
 **Quality of life**
 - Compact **dock** at the bottom right: bag button (with free-slot count) and a menu button that toggles Blizzard's micro menu
 - Flat TokyoNight **all-in-one bag window** (including Reagent Bag) with search, sort, sell junk, item drag-and-drop and quality borders
-- Compact **XP bar** under the minimap with rested XP fill and hover tooltip
+- Compact **XP / Reputation / Honor bar** under the minimap (rested XP while leveling; automatically switches to watched Reputation or Honor at max level)
 - Item level and auto gear comparison on tooltips; short chat channel tags (`[G]`, `[P]`, `[2. Trade]`) and timestamps
 - Auto-sell greys (including Reagent Bag), auto-repair (guild bank first), fast loot, AFK screen
 
@@ -78,6 +83,7 @@ Open **Edit Mode** (Esc → Edit Mode). Blizzard's native frames move and resize
 | `/tnui` | Opens the Control Center (theme and module toggles) |
 | `/tnui unlock` | Shows the TokyoNightUI move boxes without opening Edit Mode; run again to lock |
 | `/tnui bags` | Toggles the bag window |
+| `/tnui layout` | Opens the Edit Mode layout copy/export modal |
 | `/tnui reset` | Restores saved TokyoNightUI positions and reloads |
 | `/tnui inspect` | Prints the frame under your mouse (handy for bug reports) |
 | `/tnui version` | Prints the installed version |

@@ -86,8 +86,10 @@ end
 -- Slim, flat TokyoNight bars for Blizzard's native swing timers (main hand, off hand,
 -- ranged). Edit Mode still owns their position and scale; we strip Blizzard's bulky
 -- chrome, slim the bar height, apply a 1px Moon border, and use compact JetBrains Mono.
-local SWING_HEIGHT = 12
-local SWING_MAX_WIDTH = 180
+local SWING_HEIGHT = 15
+local SWING_MAX_WIDTH = 210
+local SWING_FONT_SIZE = 12
+local SWING_FLAT_TEX_ID
 
 local function SwingColor(root)
     local name = ((root.GetName and root:GetName()) or root.systemNameString or ""):lower()
@@ -106,9 +108,11 @@ local function SkinSwingBar(root, frame, depth, color)
 
     if frame:IsObjectType("StatusBar") then
         local fill = frame:GetStatusBarTexture()
-        if not fill or fill:GetTexture() ~= ns.media.flat then
+        local curTex = fill and fill:GetTexture()
+        if not fill or (curTex ~= ns.media.flat and (not SWING_FLAT_TEX_ID or curTex ~= SWING_FLAT_TEX_ID)) then
             frame:SetStatusBarTexture(ns.media.flat)
             fill = frame:GetStatusBarTexture()
+            if fill and not SWING_FLAT_TEX_ID then SWING_FLAT_TEX_ID = fill:GetTexture() end
         end
         frame:SetStatusBarColor(color[1], color[2], color[3])
 
@@ -116,7 +120,7 @@ local function SkinSwingBar(root, frame, depth, color)
             if r:IsObjectType("Texture") and r ~= fill then
                 r:SetAlpha(0)
             elseif r:IsObjectType("FontString") then
-                r:SetFont(ns.media.mono, 10, "OUTLINE")
+                r:SetFont(ns.media.mono, SWING_FONT_SIZE, "OUTLINE")
                 r:SetShadowOffset(1, -1)
                 r:SetShadowColor(0, 0, 0, 0.9)
                 r:SetTextColor(t.text[1], t.text[2], t.text[3])
@@ -125,7 +129,7 @@ local function SkinSwingBar(root, frame, depth, color)
 
         if not InCombatLockdown() then
             local h = frame:GetHeight()
-            if h and h > SWING_HEIGHT + 1 then frame:SetHeight(SWING_HEIGHT) end
+            if h and math.abs(h - SWING_HEIGHT) > 1 then frame:SetHeight(SWING_HEIGHT) end
             local w = frame:GetWidth()
             if w and w > SWING_MAX_WIDTH + 1 then frame:SetWidth(SWING_MAX_WIDTH) end
         end
@@ -146,7 +150,7 @@ local function SkinSwingBar(root, frame, depth, color)
                     r:SetAlpha(0)
                 end
             elseif r:IsObjectType("FontString") then
-                r:SetFont(ns.media.mono, 10, "OUTLINE")
+                r:SetFont(ns.media.mono, SWING_FONT_SIZE, "OUTLINE")
                 r:SetShadowOffset(1, -1)
                 r:SetShadowColor(0, 0, 0, 0.9)
                 r:SetTextColor(t.text[1], t.text[2], t.text[3])
@@ -165,7 +169,7 @@ local function RestyleSwingTimer(sw)
     if not sw then return end
     if not InCombatLockdown() then
         local h = sw:GetHeight()
-        if h and h > SWING_HEIGHT + 2 then sw:SetHeight(SWING_HEIGHT) end
+        if h and math.abs(h - SWING_HEIGHT) > 2 then sw:SetHeight(SWING_HEIGHT) end
         local w = sw:GetWidth()
         if w and w > SWING_MAX_WIDTH + 2 then sw:SetWidth(SWING_MAX_WIDTH) end
     end
@@ -341,13 +345,18 @@ function ns:InitArrange()
             Place(DebuffFrame, "TOP", UIParent, "TOP", CentredX(DebuffFrame), debuffY, 640, nil, 1.2)
         end
 
-        -- Theme new icons as Blizzard creates them.
+        -- Theme new icons as Blizzard creates them, and include cooldown viewers + swing
+        -- timers in out-of-combat fade when combatFade is enabled.
         for _, viewer in ipairs({ EssentialCooldownViewer, UtilityCooldownViewer }) do
             SkinChildren(viewer)
+            if viewer and ns.RegisterFadeTarget then ns:RegisterFadeTarget(viewer) end
         end
         SkinChildren(BuffFrame and (BuffFrame.AuraContainer or BuffFrame))
         SkinChildren(DebuffFrame and (DebuffFrame.AuraContainer or DebuffFrame))
-        for _, sw in ipairs(swings) do pcall(RestyleSwingTimer, sw) end
+        for _, sw in ipairs(swings) do
+            pcall(RestyleSwingTimer, sw)
+            if ns.RegisterFadeTarget then ns:RegisterFadeTarget(sw) end
+        end
     end
 
     local driver = CreateFrame("Frame")

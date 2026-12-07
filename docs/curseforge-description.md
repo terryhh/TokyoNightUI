@@ -8,7 +8,7 @@ Flat tiles with 1px borders, JetBrains Mono everywhere, a lualine-style statusli
 
 ## Look
 
-- **TokyoNight Moon** theme by default, matching folke/tokyonight.nvim (Storm, Obsidian and Daybreak also included)
+- **TokyoNight Moon** theme by default, matching folke/tokyonight.nvim (Storm, Obsidian and Daybreak also included), with a live **panel opacity** slider (default 70% dark glass) in `/tnui`
 - **JetBrains Mono** throughout: frames, chat, tooltips and timers
 - Class and power colours from the Moon palette
 - **Statusline** at the top: zone (green friendly, red hostile, yellow contested, teal sanctuary), coordinates, FPS, latency and gold
@@ -20,14 +20,15 @@ Flat tiles with 1px borders, JetBrains Mono everywhere, a lualine-style statusli
 - **Cast bars:** native Blizzard cast bars restyled flat in TokyoNight Moon
 - **Party and raid frames:** debuffs, dispels, absorbs, heal prediction, private auras, range, role and aggro all stay live
 - **Buffs and debuffs:** native frames tucked top centre under the statusline (until you move them in Edit Mode), always live in combat
-- **Swing timers & Cooldown Manager:** slim 12px flat Moon swing timer bars (main hand / off hand / ranged) and square Moon cooldown icons
-- **Tooltips, chat, nameplates and the minimap header**
+- **Swing timers & Cooldown Manager:** slim 15px flat Moon swing timer bars (main hand / off hand / ranged) and square Moon cooldown icons
+- **Tooltips, chat, nameplates and minimap:** flat TokyoNight nameplates with subtle cyan target borders, channel-colored chat edit box, optional idle chat fade, and a clean square minimap with hover-faded buttons
+- **LibSharedMedia-3.0 support:** registers `TokyoNight Mono` and `TokyoNight Flat` automatically for Details!, BigWigs, Questie and other addons
 
 ## Quality of life
 
 - Compact **dock** at the bottom right: bag button (free slots) and a menu button that toggles Blizzard's micro menu
 - Flat TokyoNight **all-in-one bag window** (including Reagent Bag) with search, sort, sell junk and drag-and-drop
-- Compact **XP bar** under the minimap with rested XP fill and hover tooltip
+- Compact **XP / Reputation / Honor bar** under the minimap (rested XP while leveling, watched Reputation or Honor at max level)
 - Item level and automatic gear comparison on tooltips
 - Short chat channel tags (**[G]**, **[P]**, **[2. Trade]**) and timestamps
 - Auto-sell greys (including Reagent Bag), auto-repair (guild bank first), fast loot, AFK screen
@@ -47,6 +48,7 @@ Flat tiles with 1px borders, JetBrains Mono everywhere, a lualine-style statusli
 | `/tnui` | Control Center (theme and module toggles) |
 | `/tnui unlock` | Toggle TokyoNightUI move boxes without opening Edit Mode |
 | `/tnui bags` | Toggle the bag window |
+| `/tnui layout` | Copy or export an Edit Mode layout string |
 | `/tnui reset` | Restore saved TokyoNightUI positions |
 | `/tnui inspect` | Name the frame under your mouse (for bug reports) |
 | `/tnui version` | Show the installed version |

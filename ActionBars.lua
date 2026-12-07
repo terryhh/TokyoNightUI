@@ -201,11 +201,22 @@ local function StripBarArt()
 end
 
 local fadeTargets = {}
+local seenFade = {}
+
+function ns:RegisterFadeTarget(frame)
+    if not frame or seenFade[frame] then return end
+    seenFade[frame] = true
+    table.insert(fadeTargets, frame)
+    if ns.UpdateCombatVisibility then
+        ns:UpdateCombatVisibility()
+    end
+end
 
 function ns:UpdateCombatVisibility()
     local inCombat = UnitAffectingCombat("player")
+    local hasTarget = UnitExists("target")
     local inEditMode = EditModeManagerFrame and EditModeManagerFrame:IsShown()
-    local shouldFade = TokyoNightUIDB and TokyoNightUIDB.combatFade and not inCombat and not inEditMode
+    local shouldFade = TokyoNightUIDB and TokyoNightUIDB.combatFade and not inCombat and not hasTarget and not inEditMode
     local idle = (TokyoNightUIDB and TokyoNightUIDB.idleOpacity) or 0.18
 
     for _, bar in ipairs(fadeTargets) do
@@ -379,10 +390,44 @@ function ns:InitActionBars()
     end
 
     -- Keep Blizzard's action bars, BagsBar, and MicroMenu untouched in layout so Edit Mode
-    -- owns positioning, sizing, rows/columns, and drag-and-drop. Optional combat fade only adjusts alpha.
-    for _, name in ipairs({ "MultiBarRight", "MultiBarLeft", "MultiBar5", "MultiBar6", "MultiBar7" }) do
-        if _G[name] then table.insert(fadeTargets, _G[name]) end
+    -- owns positioning, sizing, rows/columns, and drag-and-drop. Optional combat fade only adjusts alpha
+    -- across all action bars (1-8, pet, stance, cooldown viewers) and reveals on combat, target, or mouseover.
+    for _, bar in ipairs({
+        MainActionBar or MainMenuBar,
+        MultiBarBottomLeft,
+        MultiBarBottomRight,
+        MultiBarRight,
+        MultiBarLeft,
+        MultiBar5,
+        MultiBar6,
+        MultiBar7,
+        MultiBar8,
+        PetActionBar or PetActionBarFrame,
+        StanceBar or StanceBarFrame,
+        PossessActionBar,
+        MultiCastActionBarFrame,
+        TotemFrame,
+        EssentialCooldownViewer,
+        UtilityCooldownViewer,
+    }) do
+        if bar then ns:RegisterFadeTarget(bar) end
     end
+    -- Catch any WoW: Forever Edit Mode totem / cooldown bars by system name.
+    local function RegisterEditModeCombatBars()
+        local systems = EditModeManagerFrame and EditModeManagerFrame.registeredSystemFrames
+        if not systems then return end
+        for _, f in ipairs(systems) do
+            local name = ((f.GetName and f:GetName()) or f.systemNameString or ""):lower()
+            local sysName = (f.systemNameString or ""):lower()
+            if name:find("totem") or sysName:find("totem")
+                or name:find("multicast") or sysName:find("multicast")
+                or name:find("cooldownviewer") or sysName:find("cooldown") then
+                ns:RegisterFadeTarget(f)
+            end
+        end
+    end
+    pcall(RegisterEditModeCombatBars)
+    C_Timer.After(1, function() pcall(RegisterEditModeCombatBars) end)
     ns:UpdateCombatVisibility()
 
     if EventRegistry then
@@ -393,6 +438,7 @@ function ns:InitActionBars()
     local watcher = CreateFrame("Frame")
     watcher:RegisterEvent("PLAYER_REGEN_DISABLED")
     watcher:RegisterEvent("PLAYER_REGEN_ENABLED")
+    watcher:RegisterEvent("PLAYER_TARGET_CHANGED")
     watcher:RegisterEvent("PLAYER_ENTERING_WORLD")
     watcher:RegisterEvent("SPELL_UPDATE_COOLDOWN")
     watcher:RegisterEvent("BAG_UPDATE_COOLDOWN")

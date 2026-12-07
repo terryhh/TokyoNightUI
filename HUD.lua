@@ -147,36 +147,187 @@ function ns:InitHUD()
         if MinimapBackdrop then MinimapBackdrop:Hide() end
         if MinimapBorderTop then MinimapBorderTop:Hide() end
         if MinimapBorder then MinimapBorder:Hide() end
+        -- Strip the faint circular compass / blob ring inside the square minimap.
+        if MinimapCompassTexture then
+            MinimapCompassTexture:SetTexture(nil)
+            MinimapCompassTexture:Hide()
+        end
+        if Minimap.SetArchBlobRingScalar then pcall(Minimap.SetArchBlobRingScalar, Minimap, 0) end
+        if Minimap.SetQuestBlobRingScalar then pcall(Minimap.SetQuestBlobRingScalar, Minimap, 0) end
+        for _, r in ipairs({ Minimap:GetRegions() }) do
+            if r and r:IsObjectType("Texture") then
+                local atlas = r.GetAtlas and r:GetAtlas()
+                local tex = r.GetTexture and r:GetTexture()
+                local s = (type(atlas) == "string" and atlas:lower()) or (type(tex) == "string" and tex:lower()) or ""
+                if s:find("compass") or s:find("ring") or s:find("border") or s:find("circle") then
+                    r:SetAlpha(0)
+                end
+            end
+        end
         -- Tell other addons (e.g. LibDBIcon) the minimap is square.
         function GetMinimapShape() return "SQUARE" end
-
-        -- Minimap header (zone name + clock): keep Blizzard's buttons, swap the gold art
-        -- for a flat themed strip and the TokyoNight font.
-        local header = MinimapCluster and MinimapCluster.BorderTop
-        if header then
-            header:SetAlpha(0)
-            local strip = CreateFrame("Frame", nil, MinimapCluster, "BackdropTemplate")
-            strip:SetAllPoints(header)
-            strip:SetFrameLevel(math.max(0, MinimapCluster:GetFrameLevel()))
-            ns:ApplyBackdrop(strip, t.bg, t.border)
-        end
-        if MinimapZoneText then
-            MinimapZoneText:SetFont(ns.media.mono, 11, "")
-            MinimapZoneText:SetShadowOffset(1, -1)
-        end
-        if TimeManagerClockTicker then
-            TimeManagerClockTicker:SetFont(ns.media.mono, 11, "")
-            TimeManagerClockTicker:SetTextColor(t.text[1], t.text[2], t.text[3])
-        end
-        -- The minimap already zooms with the mouse wheel; hide the +/- buttons.
-        if Minimap.ZoomIn then Minimap.ZoomIn:SetAlpha(0) Minimap.ZoomIn:EnableMouse(false) end
-        if Minimap.ZoomOut then Minimap.ZoomOut:SetAlpha(0) Minimap.ZoomOut:EnableMouse(false) end
 
         local mmBorder = CreateFrame("Frame", nil, Minimap, "BackdropTemplate")
         mmBorder:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -1, 1)
         mmBorder:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 1, -1)
         mmBorder:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1))
         ns:ApplyBackdrop(mmBorder, { 0, 0, 0, 0 }, t.border)
+
+        -- Minimap header: hide duplicate gold zone header (statusline already shows zone +
+        -- coords) or restyle it into a flat Moon strip when hideMinimapHeader is off.
+        local header = MinimapCluster and MinimapCluster.BorderTop
+        if TokyoNightUIDB.hideMinimapHeader then
+            if header then ns:KeepHidden(header) end
+            if MinimapCluster and MinimapCluster.ZoneTextButton then
+                ns:KeepHidden(MinimapCluster.ZoneTextButton)
+            end
+            if MinimapZoneTextButton then ns:KeepHidden(MinimapZoneTextButton) end
+            if MinimapCluster and MinimapCluster.HeaderUnderlay then
+                ns:KeepHidden(MinimapCluster.HeaderUnderlay)
+            end
+            -- Subtle mono clock tucked cleanly right above the top-left of the minimap.
+            local miniClock = CreateFrame("Frame", "TokyoNightMiniClock", Minimap, "BackdropTemplate")
+            miniClock:SetFrameLevel(Minimap:GetFrameLevel() + 6)
+            miniClock:SetSize(46, 16)
+            miniClock:SetPoint("BOTTOMLEFT", mmBorder, "TOPLEFT", 0, 3)
+            ns:ApplyBackdrop(miniClock, { t.bg[1], t.bg[2], t.bg[3], 0.90 }, t.border)
+            local mcText = miniClock:CreateFontString(nil, "OVERLAY")
+            mcText:SetFont(ns.media.mono, 10, "")
+            mcText:SetPoint("CENTER")
+            mcText:SetTextColor(t.text[1], t.text[2], t.text[3])
+            local clockAcc = 1
+            miniClock:SetScript("OnUpdate", function(_, elapsed)
+                clockAcc = clockAcc + elapsed
+                if clockAcc < 1 then return end
+                clockAcc = 0
+                local military = GetCVarBool and GetCVarBool("timeMgrUseMilitaryTime")
+                local fmt = military and "%H:%M" or "%I:%M"
+                mcText:SetText((date(fmt):gsub("^0", "")))
+            end)
+            -- Hide Blizzard's clock both now and if Blizzard_TimeManager loads later.
+            local function HideBlizzClock()
+                if TimeManagerClockButton then ns:KeepHidden(TimeManagerClockButton) end
+                if TimeManagerClockTicker then TimeManagerClockTicker:SetAlpha(0) end
+            end
+            HideBlizzClock()
+            local tmWatcher = CreateFrame("Frame")
+            tmWatcher:RegisterEvent("ADDON_LOADED")
+            tmWatcher:SetScript("OnEvent", function(self, _, loaded)
+                if loaded == "Blizzard_TimeManager" then
+                    HideBlizzClock()
+                    self:UnregisterEvent("ADDON_LOADED")
+                end
+            end)
+        else
+            if header then
+                header:SetAlpha(0)
+                local strip = CreateFrame("Frame", nil, MinimapCluster, "BackdropTemplate")
+                strip:SetAllPoints(header)
+                strip:SetFrameLevel(math.max(0, MinimapCluster:GetFrameLevel()))
+                ns:ApplyBackdrop(strip, t.bg, t.border)
+            end
+            if MinimapZoneText then
+                MinimapZoneText:SetFont(ns.media.mono, 11, "")
+                MinimapZoneText:SetShadowOffset(1, -1)
+            end
+            if TimeManagerClockTicker then
+                TimeManagerClockTicker:SetFont(ns.media.mono, 11, "")
+                TimeManagerClockTicker:SetTextColor(t.text[1], t.text[2], t.text[3])
+            end
+        end
+
+        -- The minimap already zooms with the mouse wheel; hide the +/- buttons.
+        if Minimap.ZoomIn then Minimap.ZoomIn:SetAlpha(0) Minimap.ZoomIn:EnableMouse(false) end
+        if Minimap.ZoomOut then Minimap.ZoomOut:SetAlpha(0) Minimap.ZoomOut:EnableMouse(false) end
+
+        -- Fade circular Blizzard & addon minimap buttons until hovered (zero reparenting).
+        if TokyoNightUIDB.fadeMinimapButtons then
+            local keepVisible = {}
+            local function MarkKeep(f) if f then keepVisible[f] = true end end
+            MarkKeep(mmBorder)
+            MarkKeep(Minimap)
+            MarkKeep(QueueStatusButton)
+            MarkKeep(MiniMapMailFrame)
+            if MinimapCluster then
+                MarkKeep(MinimapCluster.MinimapContainer)
+                MarkKeep(MinimapCluster.IndicatorFrame)
+                MarkKeep(MinimapCluster.BorderTop)
+                MarkKeep(MinimapCluster.ZoneTextButton)
+            end
+
+            local function CollectMinimapButtons()
+                local list = {}
+                local seen = {}
+                local function Add(f)
+                    if not f or seen[f] or keepVisible[f] then return end
+                    if f.IsForbidden and f:IsForbidden() then return end
+                    seen[f] = true
+                    list[#list + 1] = f
+                end
+                for _, b in ipairs({
+                    GameTimeFrame,
+                    AddonCompartmentFrame,
+                    MinimapCluster and MinimapCluster.Tracking,
+                    MinimapCluster and MinimapCluster.InstanceDifficulty,
+                    MiniMapWorldMapButton,
+                    MinimapToggleButton,
+                    MiniMapTracking,
+                    MiniMapTrackingButton,
+                    TimeManagerClockButton and (not TokyoNightUIDB.hideMinimapHeader) and TimeManagerClockButton or nil,
+                }) do
+                    Add(b)
+                end
+                -- Scan Minimap, MinimapContainer, and MinimapCluster for small circular
+                -- buttons (LibDBIcon, Questie, day/night moon icon, etc.).
+                for _, parent in ipairs({
+                    Minimap,
+                    MinimapCluster and MinimapCluster.MinimapContainer,
+                    MinimapCluster,
+                }) do
+                    if parent and parent.GetChildren then
+                        for _, child in ipairs({ parent:GetChildren() }) do
+                            if child and not keepVisible[child] then
+                                local name = child.GetName and child:GetName() or ""
+                                if not name:find("^TokyoNight") then
+                                    local w = child.GetWidth and child:GetWidth() or 0
+                                    local h = child.GetHeight and child:GetHeight() or 0
+                                    if w > 0 and w <= 56 and h > 0 and h <= 56 then
+                                        Add(child)
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                return list
+            end
+
+            local mmHoverDriver = CreateFrame("Frame")
+            local mmAcc = 0.2
+            mmHoverDriver:SetScript("OnUpdate", function(_, elapsed)
+                mmAcc = mmAcc + elapsed
+                if mmAcc < 0.15 then return end
+                mmAcc = 0
+                local buttons = CollectMinimapButtons()
+                local hovered = (EditModeManagerFrame and EditModeManagerFrame:IsShown())
+                    or Minimap:IsMouseOver(18, -18, -18, 18)
+                    or (MinimapCluster and MinimapCluster:IsMouseOver(8, -8, -8, 8))
+                if not hovered then
+                    for _, b in ipairs(buttons) do
+                        if b:IsShown() and b:IsMouseOver() then
+                            hovered = true
+                            break
+                        end
+                    end
+                end
+                local target = hovered and 1 or 0
+                for _, b in ipairs(buttons) do
+                    if b:IsShown() then
+                        ns:FadeFrame(b, target, hovered and 0.14 or 0.22)
+                    end
+                end
+            end)
+        end
 
         -- The compact minimap strip replaces Blizzard's full-width XP/status bars (kept
         -- hidden without moving them so Edit Mode stays untainted).
@@ -186,7 +337,7 @@ function ns:InitHUD()
         local xpHolder = CreateFrame("Frame", "TokyoNightXPBar", Minimap, "BackdropTemplate")
         xpHolder:SetWidth(Minimap:GetWidth() + 2)
         ns:RestorePosition(xpHolder, "XPBar", "TOP", mmBorder, "BOTTOM", 0, -20)
-        ns:MakeMovable(xpHolder, "XPBar", "XP Bar")
+        ns:MakeMovable(xpHolder, "XPBar", "XP / Rep Bar")
         xpHolder:SetHeight(14)
         xpHolder:EnableMouse(true)
         ns:ApplyBackdrop(xpHolder)
@@ -215,34 +366,108 @@ function ns:InitHUD()
             return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n)
         end
 
+        local STANDING_LABELS = {
+            "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted",
+        }
+
+        local function GetWatchedRep()
+            if C_Reputation and C_Reputation.GetWatchedFactionData then
+                local d = C_Reputation.GetWatchedFactionData()
+                if d and d.name and d.name ~= "" then
+                    local minVal = d.currentReactionThreshold or 0
+                    local maxVal = d.nextReactionThreshold or 0
+                    local curVal = d.currentStanding or 0
+                    local standing = STANDING_LABELS[d.reaction] or ""
+                    return d.name, standing, curVal - minVal, math.max(1, maxVal - minVal)
+                end
+            elseif GetWatchedFactionInfo then
+                local name, reaction, minVal, maxVal, curVal = GetWatchedFactionInfo()
+                if name and name ~= "" then
+                    return name, STANDING_LABELS[reaction] or "", curVal - minVal, math.max(1, maxVal - minVal)
+                end
+            end
+        end
+
+        local barMode = "xp"
+
         local function UpdateXP()
+            local isMax = IsPlayerAtEffectiveMaxLevel and IsPlayerAtEffectiveMaxLevel()
             local cur, max = UnitXP("player"), UnitXPMax("player")
-            if not max or max <= 0 or (IsPlayerAtEffectiveMaxLevel and IsPlayerAtEffectiveMaxLevel()) then
-                xpHolder:Hide()
+            if not isMax and max and max > 0 then
+                barMode = "xp"
+                local rested = GetXPExhaustion() or 0
+                xpBar:SetStatusBarColor(t.secondary[1], t.secondary[2], t.secondary[3])
+                xpBar:SetMinMaxValues(0, max)
+                xpBar:SetValue(cur)
+                restBar:SetMinMaxValues(0, max)
+                restBar:SetValue(math.min(max, cur + rested))
+                restBar:Show()
+                xpText:SetText(string.format("%.1f%%", cur / max * 100))
+                xpHolder:Show()
                 return
             end
-            local rested = GetXPExhaustion() or 0
-            xpBar:SetMinMaxValues(0, max)
-            xpBar:SetValue(cur)
-            restBar:SetMinMaxValues(0, max)
-            restBar:SetValue(math.min(max, cur + rested))
-            xpText:SetText(string.format("%.1f%%", cur / max * 100))
-            xpHolder:Show()
+
+            -- Max level: show watched Reputation, or fall back to Honor.
+            local repName, _, repCur, repMax = GetWatchedRep()
+            if repName then
+                barMode = "rep"
+                restBar:Hide()
+                xpBar:SetStatusBarColor(t.teal[1], t.teal[2], t.teal[3])
+                xpBar:SetMinMaxValues(0, repMax)
+                xpBar:SetValue(math.max(0, math.min(repMax, repCur)))
+                xpText:SetText(string.format("%.1f%%", math.max(0, repCur) / repMax * 100))
+                xpHolder:Show()
+                return
+            end
+
+            if UnitHonor and UnitHonorMax then
+                local hCur, hMax = UnitHonor("player"), UnitHonorMax("player")
+                if hMax and hMax > 0 then
+                    barMode = "honor"
+                    restBar:Hide()
+                    xpBar:SetStatusBarColor(t.red[1], t.red[2], t.red[3])
+                    xpBar:SetMinMaxValues(0, hMax)
+                    xpBar:SetValue(hCur or 0)
+                    xpText:SetText(string.format("H %.0f%%", (hCur or 0) / hMax * 100))
+                    xpHolder:Show()
+                    return
+                end
+            end
+
+            xpHolder:Hide()
         end
 
         xpHolder:SetScript("OnEnter", function(self)
-            local cur, max = UnitXP("player"), UnitXPMax("player")
-            if not max or max <= 0 then return end
-            local rested = GetXPExhaustion() or 0
             GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-            GameTooltip:AddLine("Level " .. UnitLevel("player"), t.text[1], t.text[2], t.text[3])
-            GameTooltip:AddDoubleLine("Experience", string.format("%s / %s (%.1f%%)", Comma(cur), Comma(max), cur / max * 100),
-                t.textMuted[1], t.textMuted[2], t.textMuted[3], t.secondary[1], t.secondary[2], t.secondary[3])
-            GameTooltip:AddDoubleLine("To level", Comma(max - cur),
-                t.textMuted[1], t.textMuted[2], t.textMuted[3], t.text[1], t.text[2], t.text[3])
-            if rested > 0 then
-                GameTooltip:AddDoubleLine("Rested", string.format("%s (%.1f%%)", Comma(rested), rested / max * 100),
-                    t.textMuted[1], t.textMuted[2], t.textMuted[3], t.accent[1], t.accent[2], t.accent[3])
+            if barMode == "xp" then
+                local cur, max = UnitXP("player"), UnitXPMax("player")
+                if not max or max <= 0 then return end
+                local rested = GetXPExhaustion() or 0
+                GameTooltip:AddLine("Level " .. UnitLevel("player"), t.text[1], t.text[2], t.text[3])
+                GameTooltip:AddDoubleLine("Experience", string.format("%s / %s (%.1f%%)", Comma(cur), Comma(max), cur / max * 100),
+                    t.textMuted[1], t.textMuted[2], t.textMuted[3], t.secondary[1], t.secondary[2], t.secondary[3])
+                GameTooltip:AddDoubleLine("To level", Comma(max - cur),
+                    t.textMuted[1], t.textMuted[2], t.textMuted[3], t.text[1], t.text[2], t.text[3])
+                if rested > 0 then
+                    GameTooltip:AddDoubleLine("Rested", string.format("%s (%.1f%%)", Comma(rested), rested / max * 100),
+                        t.textMuted[1], t.textMuted[2], t.textMuted[3], t.accent[1], t.accent[2], t.accent[3])
+                end
+            elseif barMode == "rep" then
+                local repName, standing, repCur, repMax = GetWatchedRep()
+                if not repName then return end
+                GameTooltip:AddLine(repName, t.text[1], t.text[2], t.text[3])
+                if standing ~= "" then
+                    GameTooltip:AddDoubleLine("Standing", standing,
+                        t.textMuted[1], t.textMuted[2], t.textMuted[3], t.teal[1], t.teal[2], t.teal[3])
+                end
+                GameTooltip:AddDoubleLine("Progress", string.format("%s / %s (%.1f%%)", Comma(repCur), Comma(repMax), math.max(0, repCur) / repMax * 100),
+                    t.textMuted[1], t.textMuted[2], t.textMuted[3], t.text[1], t.text[2], t.text[3])
+            elseif barMode == "honor" and UnitHonor and UnitHonorMax then
+                local hCur, hMax = UnitHonor("player") or 0, UnitHonorMax("player") or 1
+                local hLvl = UnitHonorLevel and UnitHonorLevel("player") or 0
+                GameTooltip:AddLine("Honor Level " .. hLvl, t.text[1], t.text[2], t.text[3])
+                GameTooltip:AddDoubleLine("Honor", string.format("%s / %s (%.1f%%)", Comma(hCur), Comma(hMax), hCur / hMax * 100),
+                    t.textMuted[1], t.textMuted[2], t.textMuted[3], t.red[1], t.red[2], t.red[3])
             end
             GameTooltip:Show()
         end)
@@ -252,6 +477,10 @@ function ns:InitHUD()
         xpHolder:RegisterEvent("PLAYER_LEVEL_UP")
         xpHolder:RegisterEvent("PLAYER_ENTERING_WORLD")
         xpHolder:RegisterEvent("UPDATE_EXHAUSTION")
+        xpHolder:RegisterEvent("UPDATE_FACTION")
+        if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid("HONOR_XP_UPDATE") then
+            pcall(xpHolder.RegisterEvent, xpHolder, "HONOR_XP_UPDATE")
+        end
         xpHolder:SetScript("OnEvent", UpdateXP)
     end
 

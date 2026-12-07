@@ -193,11 +193,15 @@ ns.themes = {
 
 local defaults = {
     theme = "moon",
+    panelOpacity = 0.70,
     styleChat = true,
     chatTimestamps = true,
+    chatFadeBackdrop = false,
     chatFontSize = 13,
     combatFade = false,
     idleOpacity = 0.18,
+    hideMinimapHeader = true,
+    fadeMinimapButtons = true,
     showNameplates = true,
     showGroupFrames = true,
     showAllInOneBag = true,
@@ -217,6 +221,9 @@ local defaults = {
     positions = {},
 }
 
+-- Bundled Blizzard Edit Mode preset string for TokyoNightUI (WoW: Forever).
+ns.EDIT_MODE_PRESET = [[5 0 59 0 0 1 8 6 MicroMenuContainer -4.5 -4.0 -1 ##$$%/&('%)#+#,$ 0 1 1 7 7 UIParent 0.0 0.0 -1 ##$$%/&('%(#,$ 0 2 0 0 2 MultiBarBottomLeft 4.0 0.0 -1 ##$$%/&('%(#,$ 0 3 1 5 5 UIParent -5.0 -77.0 -1 #$$$%/&('%(#,$ 0 4 1 5 5 UIParent -5.0 -77.0 -1 #$$$%/&('%(#,$ 0 5 1 1 4 UIParent 0.0 0.0 -1 ##$$%/&('%(#,$ 0 6 1 1 4 UIParent 0.0 -50.0 -1 ##$$%/&('%(#,$ 0 7 1 1 4 UIParent 0.0 -100.0 -1 ##$$%/&('%(#,$ 0 10 1 7 7 UIParent 0.0 -4.0 -1 ##$$&('% 0 11 0 7 1 MultiBarBottomLeft 24.1 4.0 -1 ##$$&('%,# 0 12 1 7 7 UIParent 0.0 -4.0 -1 ##$$&('% 1 -1 1 4 4 UIParent 0.0 0.0 -1 ##$#%# 2 -1 1 2 2 UIParent 0.0 0.0 -1 ##$#%(&( 3 0 1 8 7 UIParent -300.0 250.0 -1 $#3# 3 1 1 6 7 UIParent 300.0 250.0 -1 %#3# 3 2 1 6 7 UIParent 520.0 265.0 -1 %#&#3# 3 3 1 0 2 CompactRaidFrameManager 0.0 -7.0 -1 '#(#)#-=.+/#1$3#5#6(7-7$8(9( 3 4 1 0 2 CompactRaidFrameManager 0.0 -5.0 -1 ,#-=.+/#0#1#2(3#5#6(7-7$8(9( 3 5 1 5 5 UIParent 0.0 0.0 -1 &#*$3# 3 6 1 5 5 UIParent 0.0 0.0 -1 -=.+/#4$5#6(7-7$8(9( 3 7 1 4 4 UIParent 0.0 0.0 -1 3# 4 -1 1 7 7 UIParent 0.0 -4.0 -1 # 5 -1 1 7 7 UIParent 0.0 -4.0 -1 # 6 0 1 2 2 UIParent -255.0 -10.0 -1 ##$#%#&.(()( 6 1 1 2 2 UIParent -270.0 -155.0 -1 ##$#%#'+(()(-$ 6 2 1 1 1 UIParent 0.0 -25.0 -1 ##$#%$&.(()(+#,-,$ 7 -1 1 7 7 UIParent 0.0 -4.0 -1 # 8 -1 0 7 7 UIParent -668.1 34.0 -1 #'$L%%&' 9 -1 0 3 3 UIParent 24.6 -253.4 -1 # 10 -1 1 0 0 UIParent 16.0 -116.0 -1 # 11 -1 1 8 8 UIParent -9.0 85.0 -1 # 12 -1 1 2 2 UIParent -110.0 -275.0 -1 #K$#%# 13 -1 1 7 7 UIParent 116.5 6.0 -1 ##$#%) 14 -1 1 6 8 MicroMenuContainer 7.0 -4.0 -1 ##$#%( 15 0 1 7 7 UIParent 0.0 0.0 -1 &- 15 1 1 7 7 UIParent 0.0 17.0 -1 &- 16 -1 1 5 5 UIParent 0.0 0.0 -1 #( 17 -1 1 1 1 UIParent 0.0 -100.0 -1 ## 18 -1 1 5 5 UIParent 0.0 0.0 -1 #- 19 -1 1 7 7 UIParent 0.0 0.0 -1 ## 20 0 0 4 4 UIParent 300.0 -438.9 -1 ##$/%$&$'%(-($)#+$,$-$ 20 1 0 4 4 UIParent 0.0 -442.7 -1 ##$*%$&('%(-($)#+$,$-$ 20 2 1 7 7 UIParent 0.0 370.0 -1 ##$$%$&('((-($)#+#,$-$ 20 3 1 7 7 UIParent 420.0 430.0 -1 #$$$%#&('((-($)#*#+$,$-$.-.$ 21 -1 1 7 7 UIParent -410.0 380.0 -1 ##%#&#'((()#*-*$+#,&-#.#/(0#1# 22 0 1 8 7 UIParent -457.0 336.0 -1 #$$$%#&('((#)U*$+%,$-#.#/U0% 22 1 1 1 1 UIParent 0.0 -40.0 -1 &('()U*#+% 22 2 1 1 1 UIParent 0.0 -90.0 -1 &('()U*#+% 22 3 1 1 1 UIParent 0.0 -130.0 -1 &('()U*#+% 23 -1 1 0 0 UIParent 0.0 0.0 -1 ##$#%$&7&%'7(%)U+$,$-$.(/U 24 -1 1 1 1 UIParent 0.0 -182.0 -1 # 25 -1 1 5 7 UIParent -28.0 128.0 -1 # 26 0 1 5 3 MainActionBar 30.0 5.0 -1 #$ 26 1 1 3 5 BagsBar -30.0 5.0 -1 #$ 27 -1 1 4 4 Minimap -68.0 -68.0 -1 #- 28 -1 1 4 4 UIParent 0.0 0.0 -1 #( 29 0 0 0 6 SwingTimerRangedFrame 0.0 -4.0 -1 #($U%$&D&%'2($)$ 29 1 0 0 6 SwingTimerMainHandFrame 0.0 -4.0 -1 #($U%$&D&%'2($)$ 29 2 0 4 4 UIParent 0.0 -238.1 -1 #($U%$&D&%'2($)$]]
+
 local MEDIA = "Interface\\AddOns\\" .. addonName .. "\\Media\\"
 ns.media = {
     flat = "Interface\\Buttons\\WHITE8X8",
@@ -226,6 +233,18 @@ ns.media = {
     font = MEDIA .. "JetBrainsMono-SemiBold.ttf",
     mono = MEDIA .. "JetBrainsMono-SemiBold.ttf",
 }
+
+-- Optional LibSharedMedia-3.0 registration so Details!, BigWigs, Questie, Plater, etc.
+-- automatically pick up TokyoNight Mono and TokyoNight Flat when LSM is installed.
+local function RegisterSharedMedia()
+    local LSM = LibStub and LibStub("LibSharedMedia-3.0", true)
+    if not LSM then return end
+    local western = LSM.LOCALE_BIT_western or 128
+    LSM:Register("font", "TokyoNight Mono", MEDIA .. "JetBrainsMono-SemiBold.ttf", western)
+    LSM:Register("statusbar", "TokyoNight Flat", ns.media.flat)
+    LSM:Register("background", "TokyoNight Flat", ns.media.flat)
+    LSM:Register("border", "TokyoNight Flat", ns.media.flat)
+end
 
 -- Classes and power types mapped onto theme colour keys, so they follow the theme.
 ns.classPalette = {
@@ -285,6 +304,26 @@ local BACKDROP = {
     insets = { left = 0, right = 0, top = 0, bottom = 0 },
 }
 
+local trackedPanels = setmetatable({}, { __mode = "k" })
+
+function ns:GetPanelOpacity()
+    local a = (TokyoNightUIDB and TokyoNightUIDB.panelOpacity) or 0.70
+    return math.max(0.40, math.min(1.0, a))
+end
+
+function ns:RefreshPanelOpacity()
+    local baseAlpha = ns:GetPanelOpacity()
+    for target, info in pairs(trackedPanels) do
+        if target and target.SetBackdropColor then
+            local a = info.isAlt and math.min(1.0, baseAlpha + 0.03) or baseAlpha
+            target:SetBackdropColor(info.r, info.g, info.b, a)
+        end
+    end
+    if ns.RefreshTooltipOpacity then
+        pcall(ns.RefreshTooltipOpacity)
+    end
+end
+
 -- Frames created with BackdropTemplate are styled directly. Anything else (Blizzard
 -- frames) gets a child backdrop beneath it, so we never write into Blizzard's tables.
 function ns:ApplyBackdrop(frame, bgOverride, borderOverride)
@@ -303,7 +342,17 @@ function ns:ApplyBackdrop(frame, bgOverride, borderOverride)
     local t = ns:GetTheme()
     local bg = bgOverride or t.bg
     local border = borderOverride or t.border
-    target:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 0.92)
+    local rawAlpha = bg[4]
+    local alpha = rawAlpha or 0.92
+    -- Track translucent UI panels (not 0-alpha frames, move overlays, or solid highlight buttons)
+    -- so the live panel opacity slider updates chat, bags, statusline, XP bar, dock and /tnui.
+    if bg ~= t.highlight and (rawAlpha == nil or rawAlpha >= 0.70) then
+        local isAlt = (bg == t.bgAlt)
+        trackedPanels[target] = { r = bg[1], g = bg[2], b = bg[3], isAlt = isAlt }
+        local baseAlpha = ns:GetPanelOpacity()
+        alpha = isAlt and math.min(1.0, baseAlpha + 0.03) or baseAlpha
+    end
+    target:SetBackdropColor(bg[1], bg[2], bg[3], alpha)
     target:SetBackdropBorderColor(border[1], border[2], border[3], border[4] or 1.0)
     return target
 end
@@ -526,6 +575,7 @@ end
 
 local bootFrame = CreateFrame("Frame")
 bootFrame:RegisterEvent("ADDON_LOADED")
+bootFrame:RegisterEvent("PLAYER_LOGIN")
 bootFrame:RegisterEvent("MERCHANT_SHOW")
 bootFrame:RegisterEvent("LOOT_READY")
 
@@ -554,8 +604,15 @@ bootFrame:SetScript("OnEvent", function(self, event, arg1)
             TokyoNightUIDB.migratedNativeBars = true
             TokyoNightUIDB.combatFade = false
         end
+        if not TokyoNightUIDB.migratedOpacity70 then
+            TokyoNightUIDB.migratedOpacity70 = true
+            if TokyoNightUIDB.panelOpacity == 0.92 then
+                TokyoNightUIDB.panelOpacity = 0.70
+            end
+        end
         -- Always start locked; a stale "unlocked" flag would leave drag overlays hidden but active.
         TokyoNightUIDB.locked = true
+        pcall(RegisterSharedMedia)
 
         local modules = {
             "InitChat", "InitUnitFrames", "InitGroupFrames", "InitNameplates",
@@ -571,6 +628,9 @@ bootFrame:SetScript("OnEvent", function(self, event, arg1)
         end
 
         print("|cff7aa2f7TokyoNight|r|cffbb9af7UI|r |cff9ece6a" .. ns.version .. "|r loaded. Type |cff7dcfff/tnui|r for settings or |cff7dcfff/tnui unlock|r to move.")
+    elseif event == "PLAYER_LOGIN" then
+        self:UnregisterEvent("PLAYER_LOGIN")
+        pcall(RegisterSharedMedia)
     elseif event == "MERCHANT_SHOW" then
         if TokyoNightUIDB.autoSellJunk then ns:SellJunk() end
         if TokyoNightUIDB.autoRepair then AutoRepair() end
@@ -707,6 +767,58 @@ local function OpenConfigPanel()
     end
     y = y - 34
 
+    -- Live panel opacity slider (40% - 100%, updates panels immediately without reload).
+    local opLabel = f:CreateFontString(nil, "OVERLAY")
+    opLabel:SetFont(ns.media.font, 11, "")
+    opLabel:SetPoint("TOPLEFT", 14, y - 3)
+    opLabel:SetText("panel opacity")
+    opLabel:SetTextColor(t.text[1], t.text[2], t.text[3])
+
+    local opVal = f:CreateFontString(nil, "OVERLAY")
+    opVal:SetFont(ns.media.mono, 11, "")
+    opVal:SetPoint("TOPRIGHT", -14, y - 3)
+    opVal:SetTextColor(t.cyan[1], t.cyan[2], t.cyan[3])
+
+    local slider = CreateFrame("Slider", nil, f, "BackdropTemplate")
+    slider:SetSize(250, 14)
+    slider:SetPoint("TOPLEFT", 124, y - 2)
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetMinMaxValues(0.40, 1.00)
+    slider:SetValueStep(0.02)
+    slider:SetObeyStepOnDrag(true)
+    slider:SetBackdrop(BACKDROP)
+    slider:SetBackdropColor(t.bgAlt[1], t.bgAlt[2], t.bgAlt[3], 0.95)
+    slider:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1)
+
+    local sFill = slider:CreateTexture(nil, "ARTWORK")
+    sFill:SetTexture(ns.media.flat)
+    sFill:SetVertexColor(t.accent[1], t.accent[2], t.accent[3], 0.65)
+    sFill:SetPoint("TOPLEFT", 1, -1)
+    sFill:SetPoint("BOTTOMLEFT", 1, 1)
+
+    local thumb = slider:CreateTexture(nil, "OVERLAY")
+    thumb:SetTexture(ns.media.flat)
+    thumb:SetVertexColor(t.cyan[1], t.cyan[2], t.cyan[3], 1)
+    thumb:SetSize(8, 12)
+    slider:SetThumbTexture(thumb)
+
+    local function SyncSlider(val)
+        val = math.max(0.40, math.min(1.00, val))
+        local pct = (val - 0.40) / 0.60
+        sFill:SetWidth(math.max(1, math.floor(pct * (slider:GetWidth() - 2) + 0.5)))
+        opVal:SetText(string.format("%d%%", math.floor(val * 100 + 0.5)))
+    end
+    slider:SetScript("OnValueChanged", function(_, val)
+        val = math.floor(val * 50 + 0.5) / 50
+        TokyoNightUIDB.panelOpacity = val
+        SyncSlider(val)
+        ns:RefreshPanelOpacity()
+    end)
+    local initOp = ns:GetPanelOpacity()
+    slider:SetValue(initOp)
+    SyncSlider(initOp)
+    y = y - 28
+
     -- Two columns of toggles per section.
     local function Section(name, options)
         Heading(name)
@@ -728,6 +840,8 @@ local function OpenConfigPanel()
         { key = "showAllInOneBag", label = "all-in-one bag" },
         { key = "hideMenuAndBags", label = "hide bags & menu bar" },
         { key = "showGroupFrames", label = "themed party & raid" },
+        { key = "hideMinimapHeader", label = "clean minimap header" },
+        { key = "fadeMinimapButtons", label = "fade minimap buttons" },
         { key = "combatFade", label = "fade bars out of combat" },
     })
     Section("look", {
@@ -736,7 +850,8 @@ local function OpenConfigPanel()
         { key = "styleTooltips", label = "themed tooltips" },
         { key = "styleChat", label = "themed chat" },
         { key = "chatTimestamps", label = "chat timestamps" },
-        { key = "showNameplates", label = "nameplate borders" },
+        { key = "chatFadeBackdrop", label = "fade idle chat box" },
+        { key = "showNameplates", label = "themed nameplates" },
     })
     Section("combat", {
         { key = "autoCompareGear", label = "auto gear compare" },
@@ -756,21 +871,168 @@ local function OpenConfigPanel()
     note:SetTextColor(t.textMuted[1], t.textMuted[2], t.textMuted[3])
     y = y - 22
 
-    local unlockBtn = FlatButton(f, "move frames", 133, 22, function() ns:ToggleMoveMode() end)
+    local unlockBtn = FlatButton(f, "move", 98, 22, function() ns:ToggleMoveMode() end)
     unlockBtn:SetPoint("TOPLEFT", 14, y)
-    local resetBtn = FlatButton(f, "reset layout", 133, 22, function()
+    local layoutBtn = FlatButton(f, "edit mode", 98, 22, function() ns:OpenLayoutModal() end)
+    layoutBtn:SetPoint("TOPLEFT", 118, y)
+    local resetBtn = FlatButton(f, "reset", 98, 22, function()
         if InCombatLockdown() then return end
         TokyoNightUIDB.positions = {}
         ReloadUI()
     end)
-    resetBtn:SetPoint("TOPLEFT", 153, y)
-    local reloadBtn = FlatButton(f, "reload", 134, 22, ReloadUI)
-    reloadBtn:SetPoint("TOPLEFT", 292, y)
+    resetBtn:SetPoint("TOPLEFT", 222, y)
+    local reloadBtn = FlatButton(f, "reload", 100, 22, ReloadUI)
+    reloadBtn:SetPoint("TOPLEFT", 326, y)
     reloadBtn:SetBackdropBorderColor(t.accent[1], t.accent[2], t.accent[3], 1)
     reloadBtn.selected = true
 
     f:SetSize(W, -y + 36)
     ns.configPanel = f
+end
+
+-- Edit Mode Layout Export / Preset Copy Modal ------------------------------------
+local function ExportActiveEditModeLayout()
+    if not C_EditMode or not C_EditMode.GetLayouts or not C_EditMode.ConvertLayoutInfoToString then
+        return nil, "Edit Mode export API is unavailable on this client."
+    end
+    local layouts = C_EditMode.GetLayouts()
+    if not layouts or not layouts.layouts then
+        return nil, "No Edit Mode layouts found."
+    end
+    local idx = layouts.activeLayout or 1
+    -- Blizzard indices 1..2 are Modern/Classic presets; custom layouts start at 3.
+    local presetCount = (Enum and Enum.EditModePresetLayout and 2) or 2
+    local info = layouts.layouts[idx - presetCount] or layouts.layouts[1]
+    if not info then
+        return nil, "Create a custom Edit Mode layout first (Esc -> Edit Mode -> New Layout)."
+    end
+    local ok, str = pcall(C_EditMode.ConvertLayoutInfoToString, info)
+    if not ok or type(str) ~= "string" or str == "" then
+        return nil, "Could not serialize active Edit Mode layout."
+    end
+    return str, info.layoutName
+end
+
+function ns:OpenLayoutModal()
+    local t = ns:GetTheme()
+    local m = ns.layoutModal
+    if not m then
+        m = CreateFrame("Frame", "TokyoNightLayoutModal", UIParent, "BackdropTemplate")
+        m:SetSize(460, 236)
+        m:SetPoint("CENTER")
+        m:SetFrameStrata("FULLSCREEN_DIALOG")
+        m:SetMovable(true)
+        m:EnableMouse(true)
+        m:RegisterForDrag("LeftButton")
+        m:SetScript("OnDragStart", m.StartMoving)
+        m:SetScript("OnDragStop", m.StopMovingOrSizing)
+        ns:ApplyBackdrop(m, t.bg, t.accent)
+        ns:CloseOnEscape(m)
+
+        local seg = m:CreateTexture(nil, "ARTWORK")
+        seg:SetTexture(ns.media.flat)
+        seg:SetVertexColor(t.accent[1], t.accent[2], t.accent[3])
+        seg:SetPoint("TOPLEFT", 1, -1)
+        seg:SetSize(134, 22)
+        local title = m:CreateFontString(nil, "OVERLAY")
+        title:SetFont(ns.media.font, 11, "")
+        title:SetPoint("LEFT", seg, "LEFT", 8, 0)
+        title:SetText("Edit Mode Layout")
+        title:SetTextColor(t.dark[1], t.dark[2], t.dark[3])
+
+        local close = FlatButton(m, "x", 22, 22, function() m:Hide() end)
+        close:SetPoint("TOPRIGHT", -1, -1)
+
+        local sub = m:CreateFontString(nil, "OVERLAY")
+        sub:SetFont(ns.media.font, 10, "")
+        sub:SetPoint("TOPLEFT", 14, -32)
+        sub:SetPoint("TOPRIGHT", -14, -32)
+        sub:SetJustifyH("LEFT")
+        sub:SetTextColor(t.textMuted[1], t.textMuted[2], t.textMuted[3])
+        m.sub = sub
+
+        local boxFrame = CreateFrame("Frame", nil, m, "BackdropTemplate")
+        boxFrame:SetPoint("TOPLEFT", 14, -52)
+        boxFrame:SetPoint("BOTTOMRIGHT", -14, 44)
+        boxFrame:SetClipsChildren(true)
+        ns:ApplyBackdrop(boxFrame, t.bgAlt, t.border)
+
+        local scroll = CreateFrame("ScrollFrame", nil, boxFrame)
+        scroll:SetPoint("TOPLEFT", 8, -8)
+        scroll:SetPoint("BOTTOMRIGHT", -8, 8)
+        scroll:EnableMouseWheel(true)
+        scroll:SetScript("OnMouseWheel", function(self, delta)
+            local cur = self:GetVerticalScroll() or 0
+            local maxScroll = math.max(0, self:GetVerticalScrollRange() or 0)
+            self:SetVerticalScroll(math.max(0, math.min(maxScroll, cur - delta * 28)))
+        end)
+
+        local eb = CreateFrame("EditBox", nil, scroll)
+        eb:SetWidth(414)
+        eb:SetMultiLine(true)
+        eb:SetFont(ns.media.mono, 10, "")
+        eb:SetTextColor(t.text[1], t.text[2], t.text[3])
+        eb:SetAutoFocus(false)
+        eb:SetScript("OnEscapePressed", function() m:Hide() end)
+        scroll:SetScrollChild(eb)
+        m.eb = eb
+        m.scroll = scroll
+
+        local function ShowText(str, msg)
+            eb:SetText(str or "")
+            scroll:SetVerticalScroll(0)
+            eb:SetFocus()
+            eb:HighlightText()
+            sub:SetText(msg or "Ctrl+C / Cmd+C to copy -> Esc -> Edit Mode -> Layout -> Import")
+        end
+        m.ShowText = ShowText
+
+        local presetBtn = FlatButton(m, "recommended preset", 160, 22, function()
+            if ns.EDIT_MODE_PRESET and ns.EDIT_MODE_PRESET ~= "" then
+                ShowText(ns.EDIT_MODE_PRESET, "Ctrl+C / Cmd+C -> Esc -> Edit Mode -> Layout -> Import")
+            else
+                local str, nameOrErr = ExportActiveEditModeLayout()
+                if str then
+                    ShowText(str, "Exported your layout (" .. tostring(nameOrErr or "Active") .. ") — paste into Core.lua EDIT_MODE_PRESET to bundle")
+                else
+                    ShowText("", nameOrErr)
+                end
+            end
+        end)
+        presetBtn:SetPoint("BOTTOMLEFT", 14, 12)
+
+        local exportBtn = FlatButton(m, "export my layout", 148, 22, function()
+            local str, nameOrErr = ExportActiveEditModeLayout()
+            if str then
+                ShowText(str, "Exported active layout (" .. tostring(nameOrErr or "Active") .. ") — Ctrl+C / Cmd+C to copy")
+            else
+                ShowText("", nameOrErr)
+            end
+        end)
+        exportBtn:SetPoint("LEFT", presetBtn, "RIGHT", 6, 0)
+
+        local selectBtn = FlatButton(m, "select all", 112, 22, function()
+            eb:SetFocus()
+            eb:HighlightText()
+        end)
+        selectBtn:SetPoint("BOTTOMRIGHT", -14, 12)
+        selectBtn:SetBackdropBorderColor(t.accent[1], t.accent[2], t.accent[3], 1)
+        selectBtn.selected = true
+
+        ns.layoutModal = m
+    end
+
+    m:Show()
+    if ns.EDIT_MODE_PRESET and ns.EDIT_MODE_PRESET ~= "" then
+        m.ShowText(ns.EDIT_MODE_PRESET, "Ctrl+C / Cmd+C -> Esc -> Edit Mode -> Layout -> Import")
+    else
+        local str, nameOrErr = ExportActiveEditModeLayout()
+        if str then
+            m.ShowText(str, "Active layout (" .. tostring(nameOrErr or "Custom") .. ") — Ctrl+C / Cmd+C to copy or share")
+        else
+            m.ShowText("", nameOrErr)
+        end
+    end
 end
 
 SLASH_TOKYONIGHTUI1 = "/tnui"
@@ -781,6 +1043,8 @@ SlashCmdList["TOKYONIGHTUI"] = function(msg)
         ns:ToggleMoveMode()
     elseif msg == "bags" or msg == "bag" then
         if ns.ToggleBags then ns:ToggleBags() elseif ToggleAllBags then ToggleAllBags() end
+    elseif msg == "layout" or msg == "editmode" or msg == "export" then
+        ns:OpenLayoutModal()
     elseif msg == "inspect" then
         local foci = GetMouseFoci and GetMouseFoci() or { GetMouseFocus and GetMouseFocus() }
         local f = foci and foci[1]

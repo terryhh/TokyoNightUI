@@ -21,12 +21,19 @@ function ns:InitTooltips()
     end
 
     local function StyleTip(tip)
+        local alpha = math.min(1.0, ns:GetPanelOpacity() + 0.03)
         if tip.NineSlice then
             -- Modern tooltips draw with NineSlice; recolour it rather than replacing it.
-            tip.NineSlice:SetCenterColor(t.bgAlt[1], t.bgAlt[2], t.bgAlt[3], t.bgAlt[4])
+            tip.NineSlice:SetCenterColor(t.bgAlt[1], t.bgAlt[2], t.bgAlt[3], alpha)
             tip.NineSlice:SetBorderColor(t.border[1], t.border[2], t.border[3], 1)
         else
             ns:ApplyBackdrop(tip, t.bgAlt, t.border)
+        end
+    end
+
+    ns.RefreshTooltipOpacity = function()
+        for _, tip in ipairs(tips) do
+            if tip and tip:IsShown() then pcall(StyleTip, tip) end
         end
     end
 
