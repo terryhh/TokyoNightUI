@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.5.1
+
+### Fixed
+- Hovering over sellable bag items with a vendor window open now displays the merchant sell cursor (`C_Container.ShowContainerSellCursor`), while preserving the repair anvil cursor in repair mode, showing the inspect cursor for Ctrl-hover / readable items, and immediately clearing the tooltip and cursor when a hovered slot is sold or moved.
+
 ## v2.5.0
 
 ### Added
