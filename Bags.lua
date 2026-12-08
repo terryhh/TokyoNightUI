@@ -104,6 +104,48 @@ function ns:InitBags()
     local lastRows
     local pendingCombatRefresh = false
 
+    local function IsContainerInteractionOpen()
+        return (MerchantFrame and MerchantFrame:IsShown())
+            or (SendMailFrame and SendMailFrame:IsShown())
+            or (TradeFrame and TradeFrame:IsShown())
+            or (BankFrame and BankFrame:IsShown())
+            or (GuildBankFrame and GuildBankFrame:IsShown())
+    end
+
+    local function UpdateSlotCursor(b, s, info)
+        if InRepairMode and InRepairMode() then return end
+        if not info then
+            ResetCursor()
+            return
+        end
+        if IsModifiedClick("DRESSUP") then
+            ShowInspectCursor()
+        elseif MerchantFrame and MerchantFrame:IsShown() and MerchantFrame.selectedTab == 1 then
+            ResetCursor()
+            C_Container.ShowContainerSellCursor(b, s)
+        elseif info.isReadable then
+            ShowInspectCursor()
+        else
+            ResetCursor()
+        end
+    end
+
+    local function ShowSlotTooltip(self)
+        local m = btnMeta[self]
+        local b = (m and m.bag) or self:GetParent():GetID()
+        local s = (m and m.slot) or self:GetID()
+        local info = C_Container.GetContainerItemInfo(b, s)
+        if not info then
+            GameTooltip:Hide()
+            UpdateSlotCursor(b, s, nil)
+            return
+        end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:SetBagItem(b, s)
+        GameTooltip:Show()
+        UpdateSlotCursor(b, s, info)
+    end
+
     local function RefreshBags()
         if not bagWin:IsShown() then return end
         local inCombat = InCombatLockdown()
@@ -136,14 +178,6 @@ function ns:InitBags()
                     btn:SetAttribute("item2", bag .. " " .. slot)
                     btn:SetAttribute("bag", bag)
                     btn:SetAttribute("slot", slot)
-
-                    local function IsContainerInteractionOpen()
-                        return (MerchantFrame and MerchantFrame:IsShown())
-                            or (SendMailFrame and SendMailFrame:IsShown())
-                            or (TradeFrame and TradeFrame:IsShown())
-                            or (BankFrame and BankFrame:IsShown())
-                            or (GuildBankFrame and GuildBankFrame:IsShown())
-                    end
 
                     -- When a vendor/mail/trade/bank window is open (out of combat), pause
                     -- SecureActionButton's type2="item" (which always uses/equips) so
@@ -201,21 +235,6 @@ function ns:InitBags()
                         local s = (m and m.slot) or self:GetID()
                         C_Container.PickupContainerItem(b, s)
                     end)
-
-                    local function ShowSlotTooltip(self)
-                        local m = btnMeta[self]
-                        local b = (m and m.bag) or self:GetParent():GetID()
-                        local s = (m and m.slot) or self:GetID()
-                        local info = C_Container.GetContainerItemInfo(b, s)
-                        if not info then
-                            GameTooltip:Hide()
-                            return
-                        end
-                        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-                        GameTooltip:SetBagItem(b, s)
-                        GameTooltip:Show()
-                        if CursorUpdate then pcall(CursorUpdate, self) end
-                    end
 
                     btn.UpdateTooltip = ShowSlotTooltip
                     btn:SetScript("OnEnter", ShowSlotTooltip)
@@ -321,6 +340,10 @@ function ns:InitBags()
                     if meta.cd then CooldownFrame_Clear(meta.cd) end
                     if meta.bg then ns:SetBorderColor(meta.bg, t.border[1], t.border[2], t.border[3], 0.65) end
                     btn:SetAlpha((query ~= "" or (filterBag ~= nil and filterBag ~= bag)) and 0.20 or 1.0)
+                end
+
+                if GameTooltip:IsOwned(btn) then
+                    ShowSlotTooltip(btn)
                 end
             end
         end
