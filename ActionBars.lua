@@ -409,6 +409,8 @@ function ns:InitActionBars()
         TotemFrame,
         EssentialCooldownViewer,
         UtilityCooldownViewer,
+        BuffIconCooldownViewer,
+        BuffBarCooldownViewer,
     }) do
         if bar then ns:RegisterFadeTarget(bar) end
     end

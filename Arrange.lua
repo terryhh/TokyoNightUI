@@ -1,17 +1,11 @@
 local _, ns = ...
 
--- Arrange & theme Blizzard's live combat frames ----------------------------------
+-- Theme Blizzard's live combat frames in place -----------------------------------
 -- On the modern client, Blizzard's own frames are the only ones that stay accurate in
--- combat (addons can't read most auras then). So instead of replacing them, we place
--- them into the TokyoNightUI layout and restyle their icons:
---   top centre:    placed by us (buffs and debuffs, centred under the statusline).
---   cooldowns, swing timers, pet/stance bars: restyled only; you place and size them
---                  in Edit Mode. Tracked buffs hidden: buffs live in one place, top centre.
---   top centre:    your buffs (larger) under the statusline, debuffs on you below them
--- Everything runs from one light poll in our own frame. We never hook or reparent
--- Blizzard frames; that's what tainted Edit Mode before. Paused while Edit Mode is open.
+-- combat (addons can't read most auras then). Edit Mode owns positioning and sizing for
+-- buffs/debuffs (top right by default), Cooldown Manager, Tracked Buffs, and swing
+-- timers; we restyle their icons and bars in place without hooking or reparenting.
 
-local G
 local t
 
 local function Mono(fs)
@@ -176,26 +170,6 @@ local function RestyleSwingTimer(sw)
     SkinSwingBar(sw, sw, 0, SwingColor(sw))
 end
 
--- Fit a frame into a box and anchor it, touching it only on change. `scale` sets a
--- preferred size (default 1); the box can only shrink it from there.
-local function Place(frame, point, rel, relPoint, x, y, maxW, maxH, scale)
-    if not frame or not frame:IsShown() then return end
-    if frame:IsProtected() and InCombatLockdown() then return end
-    local w, h = frame:GetWidth(), frame:GetHeight()
-    local s = scale or 1
-    if maxW and w and not ns:IsSecret(w) and w > 0 then s = math.min(s, maxW / w) end
-    if maxH and h and not ns:IsSecret(h) and h > 0 then s = math.min(s, maxH / h) end
-    s = math.max(s, 0.3)
-    if math.abs(frame:GetScale() - s) > 0.01 then frame:SetScale(s) end
-    local wx, wy = x / s, y / s
-    local p, r, rp, cx, cy = frame:GetPoint(1)
-    if frame:GetNumPoints() ~= 1 or p ~= point or r ~= rel or rp ~= relPoint
-        or math.abs((cx or 0) - wx) > 0.5 or math.abs((cy or 0) - wy) > 0.5 then
-        frame:ClearAllPoints()
-        frame:SetPoint(point, rel, relPoint, wx, wy)
-    end
-end
-
 -- Every swing timer frame (main hand, ranged, off hand are separate Edit Mode frames).
 local function LooksLikeSwingName(name)
     if type(name) ~= "string" then return false end
@@ -241,75 +215,55 @@ local function FindSwingTimers()
     return found
 end
 
--- Blizzard lays aura icons out from the frame's right edge, so the frame's own centre
--- isn't the icons' centre. Measure the visible icons and shift so they sit centred.
-local function IconsCentreOffset(frame)
-    local container = frame.AuraContainer or frame
-    local minL, maxR
-    local uiScale = UIParent:GetEffectiveScale()
-    for _, c in ipairs({ container:GetChildren() }) do
-        if c:IsShown() and (c.Icon or c.icon) then
-            local l, r = c:GetLeft(), c:GetRight()
-            if l and r then
-                local k = c:GetEffectiveScale() / uiScale
-                l, r = l * k, r * k
-                minL = minL and math.min(minL, l) or l
-                maxR = maxR and math.max(maxR, r) or r
+local trackedBarStyled = setmetatable({}, { __mode = "k" })
+
+local function SkinTrackedBuffBars(viewer)
+    if not viewer then return end
+    for _, child in ipairs({ viewer:GetChildren() }) do
+        local bar = child.Bar or (child:IsObjectType("StatusBar") and child)
+        if bar and bar.SetStatusBarTexture then
+            local fill = bar:GetStatusBarTexture()
+            local curTex = fill and fill:GetTexture()
+            if not fill or (curTex ~= ns.media.flat and (not SWING_FLAT_TEX_ID or curTex ~= SWING_FLAT_TEX_ID)) then
+                bar:SetStatusBarTexture(ns.media.flat)
+                fill = bar:GetStatusBarTexture()
+                if fill and not SWING_FLAT_TEX_ID then SWING_FLAT_TEX_ID = fill:GetTexture() end
+            end
+            if not trackedBarStyled[bar] then
+                trackedBarStyled[bar] = true
+                local bg = CreateFrame("Frame", nil, bar)
+                bg:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 1)
+                bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -1)
+                bg:SetFrameLevel(math.max(0, (bar:GetFrameLevel() or 1) - 1))
+                local border = bg:CreateTexture(nil, "BACKGROUND")
+                border:SetAllPoints()
+                border:SetTexture(ns.media.flat)
+                border:SetVertexColor(t.border[1], t.border[2], t.border[3], 1)
+                local inner = bg:CreateTexture(nil, "BORDER")
+                inner:SetPoint("TOPLEFT", 1, -1)
+                inner:SetPoint("BOTTOMRIGHT", -1, 1)
+                inner:SetTexture(ns.media.flat)
+                inner:SetVertexColor(t.bg[1], t.bg[2], t.bg[3], 0.90)
+                if bar.BarBG then bar.BarBG:SetAlpha(0) end
+                StyleFonts(bar, 0)
+            end
+        end
+        local iconHolder = child.Icon
+        if iconHolder then
+            local tex = (iconHolder.IsObjectType and iconHolder:IsObjectType("Texture") and iconHolder)
+                or iconHolder.Icon or iconHolder.icon
+            if tex and tex.IsObjectType and tex:IsObjectType("Texture") then
+                pcall(SkinIcon, iconHolder.IsObjectType and iconHolder:IsObjectType("Texture") and child or iconHolder, tex)
             end
         end
     end
-    if not minL then return 0 end
-    return (minL + maxR) / 2 - UIParent:GetWidth() / 2
-end
-
-local function CentredX(frame)
-    if not frame or not frame:IsShown() then return 0 end
-    local _, _, _, cx = frame:GetPoint(1)
-    local current = (cx or 0) * frame:GetScale()
-    return current - IconsCentreOffset(frame)
-end
-
--- Actual distance from UIParent TOP to the bottom of the lowest visible aura icon
--- (including its timer text). BuffFrame's own height is its full multi-row Edit Mode
--- box, which would otherwise push DebuffFrame way down toward the centre of the screen.
-local function IconsBottomOffset(frame)
-    if not frame or not frame:IsShown() then return nil end
-    local uiTop = UIParent:GetTop()
-    if not uiTop then return nil end
-    local container = frame.AuraContainer or frame
-    local uiScale = UIParent:GetEffectiveScale()
-    local minB
-    for _, c in ipairs({ container:GetChildren() }) do
-        if c:IsShown() and (c.Icon or c.icon) then
-            local k = c:GetEffectiveScale() / uiScale
-            local b = c:GetBottom()
-            if b then
-                b = b * k
-                minB = minB and math.min(minB, b) or b
-            end
-            local dur = c.Duration or c.duration
-            if dur and dur:IsShown() then
-                local db = dur:GetBottom()
-                if db then
-                    db = db * k
-                    minB = minB and math.min(minB, db) or db
-                end
-            end
-        end
-    end
-    if not minB then return nil end
-    return uiTop - minB
 end
 
 function ns:InitArrange()
     if not TokyoNightUIDB.arrangeBlizzard then return end
     t = ns:GetTheme()
-    G = ns.GAP
     local swings = FindSwingTimers()
     local rescannedSwings = false
-    -- Buffs live in one place (top centre); Blizzard's tracked-buff rows would repeat them.
-    ns:KeepHidden(BuffIconCooldownViewer)
-    ns:KeepHidden(BuffBarCooldownViewer)
 
     local function Tick()
         if EditModeManagerFrame and EditModeManagerFrame:IsShown() then return end
@@ -319,35 +273,15 @@ function ns:InitArrange()
             if #swings > 0 then rescannedSwings = true end
         end
 
-        -- Cooldown Manager rows: restyled only. You place and size them in Edit Mode.
-        -- Swing timers: restyled only. You place and size them in Edit Mode.
-
-        -- Top centre, under the statusline: your buffs, with debuffs tucked right below them.
-        local topY = -(ns.BUFFS_TOP or 32)
-        -- Only while they're still at Blizzard's default spot: once you move them in Edit
-        -- Mode, they're yours and we leave them alone.
-        local function AtDefault(f)
-            if not f or not f.IsInDefaultPosition then return true end
-            local ok, isDefault = pcall(f.IsInDefaultPosition, f)
-            return not ok or isDefault
-        end
-        if BuffFrame and BuffFrame:IsShown() and AtDefault(BuffFrame) then
-            Place(BuffFrame, "TOP", UIParent, "TOP", CentredX(BuffFrame), topY, 640, nil, 1.2)
-        end
-        if DebuffFrame and DebuffFrame:IsShown() and AtDefault(DebuffFrame) then
-            local debuffY = topY
-            if BuffFrame and BuffFrame:IsShown() and AtDefault(BuffFrame) then
-                local bottom = IconsBottomOffset(BuffFrame)
-                if bottom then debuffY = -(bottom + 2 * G) end
-            end
-            Place(DebuffFrame, "TOP", UIParent, "TOP", CentredX(DebuffFrame), debuffY, 640, nil, 1.2)
-        end
-
-        -- Theme new icons as Blizzard creates them, and include cooldown viewers + swing
-        -- timers in out-of-combat fade when combatFade is enabled.
-        for _, viewer in ipairs({ EssentialCooldownViewer, UtilityCooldownViewer }) do
+        -- Theme new icons/bars as Blizzard creates them, and include cooldown & tracked-buff
+        -- viewers + swing timers in out-of-combat fade when combatFade is enabled.
+        for _, viewer in ipairs({ EssentialCooldownViewer, UtilityCooldownViewer, BuffIconCooldownViewer }) do
             SkinChildren(viewer)
             if viewer and ns.RegisterFadeTarget then ns:RegisterFadeTarget(viewer) end
+        end
+        if BuffBarCooldownViewer then
+            pcall(SkinTrackedBuffBars, BuffBarCooldownViewer)
+            if ns.RegisterFadeTarget then ns:RegisterFadeTarget(BuffBarCooldownViewer) end
         end
         SkinChildren(BuffFrame and (BuffFrame.AuraContainer or BuffFrame))
         SkinChildren(DebuffFrame and (DebuffFrame.AuraContainer or DebuffFrame))

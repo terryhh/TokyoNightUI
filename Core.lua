@@ -11,7 +11,6 @@ function ns:IsSecret(v)
 end
 
 ns.GAP = 3
-ns.BUFFS_TOP = 6 + 20 + 6 -- Blizzard buffs: just under the statusline
 
 -- Unit text: white with a thin outline, readable on the dimmed bar colours.
 function ns:StyleUnitText(fs, size)
