@@ -129,9 +129,9 @@ local function SkinSwingBar(root, frame, depth, color)
 
         if not InCombatLockdown() then
             local h = frame:GetHeight()
-            if h and math.abs(h - SWING_HEIGHT) > 1 then frame:SetHeight(SWING_HEIGHT) end
+            if h and not ns:IsSecret(h) and math.abs(h - SWING_HEIGHT) > 1 then frame:SetHeight(SWING_HEIGHT) end
             local w = frame:GetWidth()
-            if w and w > SWING_MAX_WIDTH + 1 then frame:SetWidth(SWING_MAX_WIDTH) end
+            if w and not ns:IsSecret(w) and w > SWING_MAX_WIDTH + 1 then frame:SetWidth(SWING_MAX_WIDTH) end
         end
 
         if not frame.tokyoBg then
@@ -169,9 +169,9 @@ local function RestyleSwingTimer(sw)
     if not sw then return end
     if not InCombatLockdown() then
         local h = sw:GetHeight()
-        if h and math.abs(h - SWING_HEIGHT) > 2 then sw:SetHeight(SWING_HEIGHT) end
+        if h and not ns:IsSecret(h) and math.abs(h - SWING_HEIGHT) > 2 then sw:SetHeight(SWING_HEIGHT) end
         local w = sw:GetWidth()
-        if w and w > SWING_MAX_WIDTH + 2 then sw:SetWidth(SWING_MAX_WIDTH) end
+        if w and not ns:IsSecret(w) and w > SWING_MAX_WIDTH + 2 then sw:SetWidth(SWING_MAX_WIDTH) end
     end
     SkinSwingBar(sw, sw, 0, SwingColor(sw))
 end
@@ -183,8 +183,8 @@ local function Place(frame, point, rel, relPoint, x, y, maxW, maxH, scale)
     if frame:IsProtected() and InCombatLockdown() then return end
     local w, h = frame:GetWidth(), frame:GetHeight()
     local s = scale or 1
-    if maxW and w and w > 0 then s = math.min(s, maxW / w) end
-    if maxH and h and h > 0 then s = math.min(s, maxH / h) end
+    if maxW and w and not ns:IsSecret(w) and w > 0 then s = math.min(s, maxW / w) end
+    if maxH and h and not ns:IsSecret(h) and h > 0 then s = math.min(s, maxH / h) end
     s = math.max(s, 0.3)
     if math.abs(frame:GetScale() - s) > 0.01 then frame:SetScale(s) end
     local wx, wy = x / s, y / s
@@ -218,10 +218,8 @@ local function FindSwingTimers()
     local systems = EditModeManagerFrame and EditModeManagerFrame.registeredSystemFrames
     if systems then
         local swingEnum
-        if Enum and Enum.EditModeSystem then
-            for k, v in pairs(Enum.EditModeSystem) do
-                if type(k) == "string" and k:lower():find("swing") then swingEnum = v end
-            end
+        for k, v in pairs(Enum.EditModeSystem) do
+            if type(k) == "string" and k:lower():find("swing") then swingEnum = v end
         end
         for _, f in ipairs(systems) do
             local name = (f.GetName and f:GetName()) or f.systemNameString or ""

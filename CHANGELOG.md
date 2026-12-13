@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.6.0
+
+### Added
+- **Combat-safe all-in-one bags (#3):** `TokyoNightBagWindow` can now be opened and closed during combat lockdown via your bag keybinds (`OPENALLBAGS` / `TOGGLEBACKPACK` routed through `SetOverrideBindingClick`), the bag window `x` close button, or the dock bag button — all backed by `SecureHandlerClickTemplate` with pre-built `SecureActionButtonTemplate` bag slots.
+
+### Changed
+- **WoW: Forever (`12.x`) only audit:** Removed remaining pre-12.x fallbacks and cross-version guards across all modules (`MICRO_BUTTONS`, `GetZonePVPInfo` -> `C_PvP.GetZonePVPInfo`, `MinimapZoneTextButton`, pre-10.0 unit frame globals, and redundant `C_*` / `EventRegistry` / `TooltipDataProcessor` existence checks).
+
+### Fixed
+- Guarded tooltip target info (`UnitIsUnit` / `UnitName`), `UnitIsAFK`, minimap button scans, and swing timer / aura frame dimensions against 12.x secret values (`ns:IsSecret`), and guarded bag window dragging and Blizzard bag hiding against `InCombatLockdown()`.
+
 ## v2.5.1
 
 ### Fixed

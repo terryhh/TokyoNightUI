@@ -295,7 +295,6 @@ local function StyleNameplate(plate, unit)
 end
 
 local function RefreshAllTargetHighlights()
-    if not C_NamePlate or not C_NamePlate.GetNamePlates then return end
     for _, plate in ipairs(C_NamePlate.GetNamePlates()) do
         pcall(UpdatePlateTargetHighlight, plate)
     end

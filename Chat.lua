@@ -30,9 +30,8 @@ local tokyoChatColors = {
 }
 
 local function ApplyTokyoChatColors()
-    if not ChangeChatColor then return end
     for chatType, rgb in pairs(tokyoChatColors) do
-        if ChatTypeInfo and ChatTypeInfo[chatType] then
+        if ChatTypeInfo[chatType] then
             ChangeChatColor(chatType, rgb[1], rgb[2], rgb[3])
         end
     end
@@ -41,17 +40,15 @@ local function ApplyTokyoChatColors()
     local ch = tokyoChatColors.CHANNEL
     for i = 1, 10 do
         local key = "CHANNEL" .. i
-        if ChatTypeInfo and ChatTypeInfo[key] then
+        if ChatTypeInfo[key] then
             ChangeChatColor(key, ch[1], ch[2], ch[3])
         end
     end
-    if SetChatColorNameByClass then
-        for chatType in pairs(tokyoChatColors) do
-            pcall(SetChatColorNameByClass, chatType, true)
-        end
-        for i = 1, 10 do
-            pcall(SetChatColorNameByClass, "CHANNEL" .. i, true)
-        end
+    for chatType in pairs(tokyoChatColors) do
+        pcall(SetChatColorNameByClass, chatType, true)
+    end
+    for i = 1, 10 do
+        pcall(SetChatColorNameByClass, "CHANNEL" .. i, true)
     end
 end
 
@@ -207,7 +204,7 @@ end
 
 function ns:InitChat()
     if not TokyoNightUIDB.styleChat then return end
-    if TokyoNightUIDB.chatTimestamps and SetCVar then
+    if TokyoNightUIDB.chatTimestamps then
         -- Avoid double timestamps with Blizzard's own.
         pcall(SetCVar, "showTimestamps", "none")
     end
@@ -222,7 +219,7 @@ function ns:InitChat()
         end
     end
 
-    for i = 1, NUM_CHAT_WINDOWS or 10 do
+    for i = 1, NUM_CHAT_WINDOWS do
         TrackChat(_G["ChatFrame" .. i])
     end
 

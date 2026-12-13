@@ -227,11 +227,7 @@ end
 
 local function CollectMicroButtons()
     local buttons = {}
-    if MICRO_BUTTONS then
-        for _, name in ipairs(MICRO_BUTTONS) do
-            if _G[name] then table.insert(buttons, _G[name]) end
-        end
-    elseif MicroMenu then
+    if MicroMenu then
         for _, child in ipairs({ MicroMenu:GetChildren() }) do
             if child:IsObjectType("Button") then table.insert(buttons, child) end
         end
@@ -241,8 +237,7 @@ end
 
 local function FreeBagSlots()
     local free, total = 0, 0
-    if not C_Container then return 0, 0 end
-    local maxBag = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or 5
+    local maxBag = Enum.BagIndex.ReagentBag or 5
     for bag = 0, maxBag do
         free = free + (C_Container.GetContainerNumFreeSlots(bag) or 0)
         total = total + (C_Container.GetContainerNumSlots(bag) or 0)
@@ -250,9 +245,9 @@ local function FreeBagSlots()
     return free, total
 end
 
-local function MakeDockButton(parent, size)
+local function MakeDockButton(parent, size, template)
     local t = ns:GetTheme()
-    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    local b = CreateFrame("Button", nil, parent, template or "BackdropTemplate")
     b:SetSize(size, size)
     ns:ApplyBackdrop(b, t.bgAlt, t.border)
     b:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(t.accent[1], t.accent[2], t.accent[3], 1) end)
@@ -282,8 +277,9 @@ local function BuildDock()
     ns:RestorePosition(dock, "Dock", "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -6, 6)
     ns:MakeMovable(dock, "Dock", "Dock")
 
-    -- Bag button: icon + free-slot count; toggles the bag window.
-    local bag = MakeDockButton(dock, 30)
+    -- Bag button: icon + free-slot count; toggles the bag window (combat-safe when all-in-one bags are enabled).
+    local useSecureBag = TokyoNightUIDB.showAllInOneBag
+    local bag = MakeDockButton(dock, 30, useSecureBag and "SecureHandlerClickTemplate, BackdropTemplate" or "BackdropTemplate")
     bag:SetPoint("LEFT", dock, "LEFT", 4, 0)
     local icon = bag:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", 1, -1)
@@ -295,9 +291,15 @@ local function BuildDock()
     freeText:SetShadowOffset(1, -1)
     freeText:SetShadowColor(0, 0, 0, 0.8)
     freeText:SetPoint("BOTTOMRIGHT", -1, 1)
-    bag:SetScript("OnClick", function()
-        if ns.ToggleBags then ns:ToggleBags() elseif ToggleAllBags then ToggleAllBags() end
-    end)
+    if useSecureBag then
+        bag:RegisterForClicks("LeftButtonUp")
+        ns.dockBagButton = bag
+        if ns.BindSecureBagToggle then
+            ns:BindSecureBagToggle(bag)
+        end
+    else
+        bag:SetScript("OnClick", ToggleAllBags)
+    end
     bag:HookScript("OnEnter", function(self)
         local free, total = FreeBagSlots()
         GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
@@ -342,13 +344,11 @@ local function BuildDock()
     menu:HookScript("OnLeave", function() GameTooltip:Hide() end)
 
     SetMicroShown(false)
-    if EventRegistry then
-        EventRegistry:RegisterCallback("EditMode.Enter", function()
-            if MicroMenuContainer then MicroMenuContainer:SetAlpha(1) end
-            if MicroMenu then MicroMenu:SetAlpha(1) end
-        end, dock)
-        EventRegistry:RegisterCallback("EditMode.Exit", function() SetMicroShown(microShown) end, dock)
-    end
+    EventRegistry:RegisterCallback("EditMode.Enter", function()
+        if MicroMenuContainer then MicroMenuContainer:SetAlpha(1) end
+        if MicroMenu then MicroMenu:SetAlpha(1) end
+    end, dock)
+    EventRegistry:RegisterCallback("EditMode.Exit", function() SetMicroShown(microShown) end, dock)
 
     ns:KeepHidden(BagsBar)
     ns:KeepHidden(BagBarExpandToggle)
@@ -427,10 +427,8 @@ function ns:InitActionBars()
     C_Timer.After(1, function() pcall(RegisterEditModeCombatBars) end)
     ns:UpdateCombatVisibility()
 
-    if EventRegistry then
-        EventRegistry:RegisterCallback("EditMode.Enter", function() ns:UpdateCombatVisibility() end, fadeTargets)
-        EventRegistry:RegisterCallback("EditMode.Exit", function() ns:UpdateCombatVisibility() end, fadeTargets)
-    end
+    EventRegistry:RegisterCallback("EditMode.Enter", function() ns:UpdateCombatVisibility() end, fadeTargets)
+    EventRegistry:RegisterCallback("EditMode.Exit", function() ns:UpdateCombatVisibility() end, fadeTargets)
 
     local watcher = CreateFrame("Frame")
     watcher:RegisterEvent("PLAYER_REGEN_DISABLED")

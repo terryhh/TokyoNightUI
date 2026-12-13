@@ -20,14 +20,10 @@ function ns:InitTooltips()
     end
 
     local function StyleTip(tip)
+        if not tip.NineSlice then return end
         local alpha = math.min(1.0, ns:GetPanelOpacity() + 0.03)
-        if tip.NineSlice then
-            -- Modern tooltips draw with NineSlice; recolour it rather than replacing it.
-            tip.NineSlice:SetCenterColor(t.bgAlt[1], t.bgAlt[2], t.bgAlt[3], alpha)
-            tip.NineSlice:SetBorderColor(t.border[1], t.border[2], t.border[3], 1)
-        else
-            ns:ApplyBackdrop(tip, t.bgAlt, t.border)
-        end
+        tip.NineSlice:SetCenterColor(t.bgAlt[1], t.bgAlt[2], t.bgAlt[3], alpha)
+        tip.NineSlice:SetBorderColor(t.border[1], t.border[2], t.border[3], 1)
     end
 
     ns.RefreshTooltipOpacity = function()
@@ -39,8 +35,6 @@ function ns:InitTooltips()
     local function SetTipBorder(tip, r, g, b)
         if tip.NineSlice then
             tip.NineSlice:SetBorderColor(r, g, b, 1)
-        else
-            ns:SetBorderColor(tip, r, g, b, 1)
         end
     end
 
@@ -49,11 +43,9 @@ function ns:InitTooltips()
     end
     -- Blizzard re-applies its tooltip style on every show; restyle right after it.
     -- (hooksecurefunc keeps Blizzard's code untainted; HookScript on tooltips would not.)
-    if SharedTooltip_SetBackdropStyle then
-        hooksecurefunc("SharedTooltip_SetBackdropStyle", function(tip)
-            if tip and not tip.tokyoQualityBorder then pcall(StyleTip, tip) end
-        end)
-    end
+    hooksecurefunc("SharedTooltip_SetBackdropStyle", function(tip)
+        if tip and not tip.tokyoQualityBorder then pcall(StyleTip, tip) end
+    end)
 
     local function OnUnit(self)
         if self ~= GameTooltip then return end
@@ -76,8 +68,17 @@ function ns:InitTooltips()
         local targetUnit = unit .. "target"
         if UnitExists(targetUnit) then
             local tr, tg, tb = ns:GetUnitColor(targetUnit)
-            local tName = UnitIsUnit(targetUnit, "player") and "|cfff7768eYOU|r" or (UnitName(targetUnit) or "")
-            self:AddDoubleLine("|cff565f89Targeting:|r", tName, 0.34, 0.37, 0.54, tr, tg, tb)
+            local isYou = UnitIsUnit(targetUnit, "player")
+            local rawName = UnitName(targetUnit)
+            local tName
+            if isYou and not ns:IsSecret(isYou) then
+                tName = "|cfff7768eYOU|r"
+            elseif rawName and not ns:IsSecret(rawName) then
+                tName = rawName
+            end
+            if tName then
+                self:AddDoubleLine("|cff565f89Targeting:|r", tName, 0.34, 0.37, 0.54, tr, tg, tb)
+            end
         end
     end
 
@@ -103,15 +104,13 @@ function ns:InitTooltips()
         return function(self) pcall(fn, self) end
     end
 
-    if TooltipDataProcessor and Enum.TooltipDataType then
-        -- Every tooltip: reset the quality border (an item tooltip sets it again below).
-        TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes or "ALL", function(tip)
-            if tip then
-                tip.tokyoQualityBorder = nil
-                pcall(StyleTip, tip)
-            end
-        end)
-        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, Safe(OnUnit))
-        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, Safe(OnItem))
-    end
+    -- Every tooltip: reset the quality border (an item tooltip sets it again below).
+    TooltipDataProcessor.AddTooltipPostCall(TooltipDataProcessor.AllTypes, function(tip)
+        if tip then
+            tip.tokyoQualityBorder = nil
+            pcall(StyleTip, tip)
+        end
+    end)
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, Safe(OnUnit))
+    TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, Safe(OnItem))
 end

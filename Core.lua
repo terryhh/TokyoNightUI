@@ -1,6 +1,6 @@
 local addonName, ns = ...
 
-ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata(addonName, "Version")) or "dev"
+ns.version = C_AddOns.GetAddOnMetadata(addonName, "Version") or "dev"
 if ns.version:find("@", 1, true) then ns.version = "dev" end
 
 ns.GetItemInfo = C_Item.GetItemInfo
@@ -556,14 +556,12 @@ function ns:ToggleMoveMode()
     ns:SetMoveMode(TokyoNightUIDB.locked)
 end
 
-if EventRegistry then
-    EventRegistry:RegisterCallback("EditMode.Enter", function() ns:SetMoveMode(true, true) end, ns)
-    EventRegistry:RegisterCallback("EditMode.Exit", function() ns:SetMoveMode(false, true) end, ns)
-end
+EventRegistry:RegisterCallback("EditMode.Enter", function() ns:SetMoveMode(true, true) end, ns)
+EventRegistry:RegisterCallback("EditMode.Exit", function() ns:SetMoveMode(false, true) end, ns)
 
 function ns:SellJunk()
     local total = 0
-    local maxBag = (Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag) or 5
+    local maxBag = Enum.BagIndex.ReagentBag or 5
     for bag = 0, maxBag do
         local slots = C_Container.GetContainerNumSlots(bag) or 0
         for slot = 1, slots do
@@ -586,7 +584,7 @@ local function AutoRepair()
     if not CanMerchantRepair() then return end
     local cost, canRepair = GetRepairAllCost()
     if not canRepair or cost <= 0 then return end
-    if TokyoNightUIDB.useGuildRepair and IsInGuild() and CanGuildBankRepair and CanGuildBankRepair() then
+    if TokyoNightUIDB.useGuildRepair and IsInGuild() and CanGuildBankRepair() then
         local guildMoney = GetGuildBankWithdrawMoney()
         if guildMoney == -1 or guildMoney >= cost then
             RepairAllItems(true)
@@ -921,17 +919,13 @@ end
 
 -- Edit Mode Layout Export / Preset Copy Modal ------------------------------------
 local function ExportActiveEditModeLayout()
-    if not C_EditMode or not C_EditMode.GetLayouts or not C_EditMode.ConvertLayoutInfoToString then
-        return nil, "Edit Mode export API is unavailable on this client."
-    end
     local layouts = C_EditMode.GetLayouts()
     if not layouts or not layouts.layouts then
         return nil, "No Edit Mode layouts found."
     end
     local idx = layouts.activeLayout or 1
-    -- Blizzard indices 1..2 are Modern/Classic presets; custom layouts start at 3.
-    local presetCount = (Enum and Enum.EditModePresetLayout and 2) or 2
-    local info = layouts.layouts[idx - presetCount] or layouts.layouts[1]
+    -- Blizzard indices 1..2 are built-in presets; custom layouts start at 3.
+    local info = layouts.layouts[idx - 2] or layouts.layouts[1]
     if not info then
         return nil, "Create a custom Edit Mode layout first (Esc -> Edit Mode -> New Layout)."
     end
@@ -1071,7 +1065,7 @@ SlashCmdList["TOKYONIGHTUI"] = function(msg)
     if msg == "unlock" or msg == "lock" or msg == "move" then
         ns:ToggleMoveMode()
     elseif msg == "bags" or msg == "bag" then
-        if ns.ToggleBags then ns:ToggleBags() elseif ToggleAllBags then ToggleAllBags() end
+        if ns.ToggleBags then ns:ToggleBags() else ToggleAllBags() end
     elseif msg == "layout" or msg == "editmode" or msg == "export" then
         ns:OpenLayoutModal()
     elseif msg == "inspect" then

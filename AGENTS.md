@@ -1,9 +1,9 @@
 # TokyoNightUI Project Rules
 
 ## Target Client: World of Warcraft: Forever ONLY
-- **Support World of Warcraft: Forever (`Interface: 16001`, modern 12.x engine) exclusively.**
-- **Do NOT add legacy Classic 1.x / pre-10.x fallback code** (no `MainMenuBar`, `CastingBarFrame`, `PetActionBarFrame`, `StanceBarFrame`, `MultiCastActionBarFrame`, `SortBags`, `GetWatchedFactionInfo`, `GetMouseFocus`, `WorldMapTooltip`, `MinimapBorderTop`, `MiniMapTracking`, etc.).
-- Use modern 12.x APIs directly (`C_Container`, `C_Item`, `C_CurrencyInfo`, `C_Reputation`, `C_NamePlate`, `C_EditMode`, `C_UnitAuras`, `GetMouseFoci`, `TooltipDataProcessor`, `EventRegistry`, `NineSlice`).
+- **Support World of Warcraft: Forever (`Interface: 16001`, modern 12.x engine) exclusively — no other WoW version (no Classic Era, TBC/Wrath/Cata/MoP Classic, or cross-version shims).**
+- **Do NOT add legacy pre-12.x fallback code or version-compatibility guards** (no `MainMenuBar`, `CastingBarFrame`, `PetActionBarFrame`, `StanceBarFrame`, `MultiCastActionBarFrame`, `MICRO_BUTTONS`, `PlayerFrameHealthBar`, `TargetFrameHealthBar`, `TargetFrameNameBackground`, `SortBags`, `GetWatchedFactionInfo`, `GetZonePVPInfo`, `GetMouseFocus`, `WorldMapTooltip`, `MinimapBorderTop`, `MinimapZoneTextButton`, `MiniMapTracking`, or `if C_Container then` / `if EventRegistry then` / `if TooltipDataProcessor then` checks).
+- Call modern 12.x APIs directly (`C_AddOns`, `C_Container`, `C_Item`, `C_CurrencyInfo`, `C_Reputation`, `C_NamePlate`, `C_EditMode`, `C_UnitAuras`, `C_Map`, `C_PvP`, `C_NewItems`, `C_EventUtils`, `GetMouseFoci`, `TooltipDataProcessor`, `EventRegistry`, `Enum.*`, `NineSlice`, `MicroMenu`).
 
 ## Modern 12.x Combat Safety & Taint Rules
 - **Secret values (`issecretvalue`):** Always guard combat values (`UnitClass`, `UnitPowerType`, `UnitReaction`, `UnitIsConnected`, `UnitIsDeadOrGhost`, `UnitIsUnit`, chat text, frame sizes) with `ns:IsSecret(v)` before comparing or doing arithmetic.

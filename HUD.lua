@@ -44,8 +44,8 @@ local function RestylePlayerCastBar(t)
     ev:RegisterEvent("PLAYER_ENTERING_WORLD")
     ev:RegisterUnitEvent("UNIT_SPELLCAST_START", "player")
     ev:RegisterUnitEvent("UNIT_SPELLCAST_CHANNEL_START", "player")
-    if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid("UNIT_SPELLCAST_EMPOWER_START") then
-        pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_EMPOWER_START", "player")
+    if C_EventUtils.IsEventValid("UNIT_SPELLCAST_EMPOWER_START") then
+        ev:RegisterUnitEvent("UNIT_SPELLCAST_EMPOWER_START", "player")
     end
     ev:SetScript("OnEvent", function(_, event)
         pcall(ApplyStyle, event == "UNIT_SPELLCAST_CHANNEL_START")
@@ -105,9 +105,9 @@ function ns:InitHUD()
 
     local PVP_COLORS = { sanctuary = t.teal, friendly = t.green, hostile = t.red, contested = t.amber, combat = t.red, arena = t.red }
     local function UpdateZone()
-        local zone = (GetMinimapZoneText and GetMinimapZoneText()) or GetZoneText() or ""
+        local zone = GetMinimapZoneText() or GetZoneText() or ""
         zoneSeg.text:SetText(zone)
-        local pvpType = GetZonePVPInfo and GetZonePVPInfo()
+        local pvpType = C_PvP.GetZonePVPInfo()
         local c = (pvpType and PVP_COLORS[pvpType]) or t.accent
         zoneSeg.bg:SetVertexColor(c[1], c[2], c[3], 1)
         Relayout()
@@ -135,7 +135,7 @@ function ns:InitHUD()
         goldSeg.text:SetText(string.format("|cff%s%dg|r", Hex(t.amber), math.floor((GetMoney() or 0) / 10000)))
 
         local coords = "--"
-        local mapID = C_Map and C_Map.GetBestMapForUnit("player")
+        local mapID = C_Map.GetBestMapForUnit("player")
         local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
         if pos then coords = string.format("%.1f %.1f", pos.x * 100, pos.y * 100) end
         coordSeg.text:SetText("|cff" .. Hex(t.cyan) .. coords .. "|r")
@@ -178,7 +178,6 @@ function ns:InitHUD()
             if MinimapCluster and MinimapCluster.ZoneTextButton then
                 ns:KeepHidden(MinimapCluster.ZoneTextButton)
             end
-            if MinimapZoneTextButton then ns:KeepHidden(MinimapZoneTextButton) end
             if MinimapCluster and MinimapCluster.HeaderUnderlay then
                 ns:KeepHidden(MinimapCluster.HeaderUnderlay)
             end
@@ -197,7 +196,7 @@ function ns:InitHUD()
                 clockAcc = clockAcc + elapsed
                 if clockAcc < 1 then return end
                 clockAcc = 0
-                local military = GetCVarBool and GetCVarBool("timeMgrUseMilitaryTime")
+                local military = GetCVarBool("timeMgrUseMilitaryTime")
                 local fmt = military and "%H:%M" or "%I:%M"
                 mcText:SetText((date(fmt):gsub("^0", "")))
             end)
@@ -283,7 +282,7 @@ function ns:InitHUD()
                                 if not name:find("^TokyoNight") then
                                     local w = child.GetWidth and child:GetWidth() or 0
                                     local h = child.GetHeight and child:GetHeight() or 0
-                                    if w > 0 and w <= 56 and h > 0 and h <= 56 then
+                                    if not ns:IsSecret(w) and not ns:IsSecret(h) and w > 0 and w <= 56 and h > 0 and h <= 56 then
                                         Add(child)
                                     end
                                 end
@@ -355,7 +354,7 @@ function ns:InitHUD()
         xpText:SetTextColor(t.text[1], t.text[2], t.text[3])
 
         local function Comma(n)
-            return BreakUpLargeNumbers and BreakUpLargeNumbers(n) or tostring(n)
+            return BreakUpLargeNumbers(n)
         end
 
         local STANDING_LABELS = {
@@ -376,7 +375,7 @@ function ns:InitHUD()
         local barMode = "xp"
 
         local function UpdateXP()
-            local isMax = IsPlayerAtEffectiveMaxLevel and IsPlayerAtEffectiveMaxLevel()
+            local isMax = IsPlayerAtEffectiveMaxLevel()
             local cur, max = UnitXP("player"), UnitXPMax("player")
             if not isMax and max and max > 0 then
                 barMode = "xp"
@@ -463,8 +462,8 @@ function ns:InitHUD()
         xpHolder:RegisterEvent("PLAYER_ENTERING_WORLD")
         xpHolder:RegisterEvent("UPDATE_EXHAUSTION")
         xpHolder:RegisterEvent("UPDATE_FACTION")
-        if not C_EventUtils or not C_EventUtils.IsEventValid or C_EventUtils.IsEventValid("HONOR_XP_UPDATE") then
-            pcall(xpHolder.RegisterEvent, xpHolder, "HONOR_XP_UPDATE")
+        if C_EventUtils.IsEventValid("HONOR_XP_UPDATE") then
+            xpHolder:RegisterEvent("HONOR_XP_UPDATE")
         end
         xpHolder:SetScript("OnEvent", UpdateXP)
     end
@@ -494,10 +493,11 @@ function ns:InitHUD()
     afkScreen:RegisterEvent("PLAYER_FLAGS_CHANGED")
     afkScreen:SetScript("OnEvent", function(self)
         if not TokyoNightUIDB.afkDim then return end
-        if UnitIsAFK("player") then
+        local afk = UnitIsAFK("player")
+        if not ns:IsSecret(afk) and afk then
             afkSub:SetText((UnitName("player") or "") .. "  |cff565f89//|r  " .. (GetRealZoneText() or "Azeroth"))
             self:Show()
-        else
+        elseif not ns:IsSecret(afk) then
             self:Hide()
         end
     end)

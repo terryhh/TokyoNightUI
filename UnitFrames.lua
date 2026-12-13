@@ -93,16 +93,6 @@ function ns:InitUnitFrames()
         end
     end
 
-    local function StyleFontRegions(frame, size, depth)
-        if not frame or depth > 2 then return end
-        for _, r in ipairs({ frame:GetRegions() }) do
-            if r:IsObjectType("FontString") then Mono(r, size) end
-        end
-        for _, child in ipairs({ frame:GetChildren() }) do
-            StyleFontRegions(child, size, depth + 1)
-        end
-    end
-
     local auraSkinned = setmetatable({}, { __mode = "k" })
     local auraBorders = setmetatable({}, { __mode = "k" })
 
@@ -212,7 +202,7 @@ function ns:InitUnitFrames()
         end
     end
 
-    local function GetHealthBar(frame, fallback)
+    local function GetHealthBar(frame)
         local content = (frame.PlayerFrameContent and frame.PlayerFrameContent.PlayerFrameContentMain)
             or (frame.TargetFrameContent and frame.TargetFrameContent.TargetFrameContentMain)
         if content then
@@ -221,17 +211,17 @@ function ns:InitUnitFrames()
                 or content.HealthBar
             if hb then return hb end
         end
-        return frame.HealthBar or frame.healthbar or fallback
+        return frame.HealthBar or frame.healthbar
     end
 
-    local function GetManaBar(frame, fallback)
+    local function GetManaBar(frame)
         local content = (frame.PlayerFrameContent and frame.PlayerFrameContent.PlayerFrameContentMain)
             or (frame.TargetFrameContent and frame.TargetFrameContent.TargetFrameContentMain)
         if content then
             local mb = (content.ManaBarArea and content.ManaBarArea.ManaBar) or content.ManaBar
             if mb then return mb end
         end
-        return frame.ManaBar or frame.manabar or fallback
+        return frame.ManaBar or frame.manabar
     end
 
     local function StylePlayer()
@@ -242,8 +232,8 @@ function ns:InitUnitFrames()
             TintChrome(c.AlternatePowerFrameTexture, t.border)
             TintChrome(c.VehicleFrameTexture, t.border)
         end
-        local hb = GetHealthBar(PlayerFrame, PlayerFrameHealthBar)
-        local mb = GetManaBar(PlayerFrame, PlayerFrameManaBar)
+        local hb = GetHealthBar(PlayerFrame)
+        local mb = GetManaBar(PlayerFrame)
         TrackBar(hb, "player", "health")
         TrackBar(mb, "player", "power")
         StyleHealthBar(hb, "player")
@@ -258,7 +248,7 @@ function ns:InitUnitFrames()
         end
     end
 
-    local function StyleTargetLike(frame, unit, hbFallback, mbFallback, nameBgFallback)
+    local function StyleTargetLike(frame, unit)
         if not frame then return end
         local cls = UnitExists(unit) and UnitClassification(unit)
         if ns:IsSecret(cls) then cls = nil end
@@ -270,14 +260,14 @@ function ns:InitUnitFrames()
             TintChrome(c.FrameTexture, chrome)
         end
         local main = frame.TargetFrameContent and frame.TargetFrameContent.TargetFrameContentMain
-        local rep = (main and main.ReputationColor) or nameBgFallback
+        local rep = main and main.ReputationColor
         if rep then
             -- Hide Blizzard's reaction colour bar instead of replacing its shaped atlas with
             -- a flat rect (which overflows the frame's left edge). Matches PlayerFrame cleanly.
             rep:SetAlpha(0)
         end
-        local hb = GetHealthBar(frame, hbFallback)
-        local mb = GetManaBar(frame, mbFallback)
+        local hb = GetHealthBar(frame)
+        local mb = GetManaBar(frame)
         TrackBar(hb, unit, "health")
         TrackBar(mb, unit, "power")
         if UnitExists(unit) then
@@ -297,11 +287,11 @@ function ns:InitUnitFrames()
         SkinUnitAuras(frame)
     end
 
-    local function StyleSmallUnit(frame, unit, chromeTex, hbFallback, mbFallback)
+    local function StyleSmallUnit(frame, unit, chromeTex)
         if not frame then return end
         TintChrome(chromeTex or frame.FrameTexture, t.border)
-        local hb = GetHealthBar(frame, hbFallback)
-        local mb = GetManaBar(frame, mbFallback)
+        local hb = GetHealthBar(frame)
+        local mb = GetManaBar(frame)
         TrackBar(hb, unit, "health")
         TrackBar(mb, unit, "power")
         if UnitExists(unit) then
@@ -316,11 +306,11 @@ function ns:InitUnitFrames()
 
     local function RefreshAll()
         pcall(StylePlayer)
-        pcall(StyleTargetLike, TargetFrame, "target", TargetFrameHealthBar, TargetFrameManaBar, TargetFrameNameBackground)
-        pcall(StyleTargetLike, FocusFrame, "focus", FocusFrameHealthBar, FocusFrameManaBar, FocusFrameNameBackground)
-        pcall(StyleSmallUnit, TargetFrameToT, "targettarget", TargetFrameToT and TargetFrameToT.FrameTexture, TargetFrameToTHealthBar, TargetFrameToTManaBar)
-        pcall(StyleSmallUnit, FocusFrameToT, "focustarget", FocusFrameToT and FocusFrameToT.FrameTexture, FocusFrameToTHealthBar, FocusFrameToTManaBar)
-        pcall(StyleSmallUnit, PetFrame, "pet", PetFrameTexture, PetFrameHealthBar, PetFrameManaBar)
+        pcall(StyleTargetLike, TargetFrame, "target")
+        pcall(StyleTargetLike, FocusFrame, "focus")
+        pcall(StyleSmallUnit, TargetFrameToT, "targettarget", TargetFrameToT and TargetFrameToT.FrameTexture)
+        pcall(StyleSmallUnit, FocusFrameToT, "focustarget", FocusFrameToT and FocusFrameToT.FrameTexture)
+        pcall(StyleSmallUnit, PetFrame, "pet", PetFrameTexture)
         pcall(StyleSpellBar, TargetFrameSpellBar)
         pcall(StyleSpellBar, FocusFrameSpellBar)
     end
@@ -334,12 +324,12 @@ function ns:InitUnitFrames()
         end)
     end
     for _, tot in ipairs({
-        { frame = TargetFrameToT, unit = "targettarget", hb = TargetFrameToTHealthBar, mb = TargetFrameToTManaBar },
-        { frame = FocusFrameToT,  unit = "focustarget",  hb = FocusFrameToTHealthBar,  mb = FocusFrameToTManaBar },
+        { frame = TargetFrameToT, unit = "targettarget" },
+        { frame = FocusFrameToT,  unit = "focustarget" },
     }) do
         if tot.frame and tot.frame.Update then
             hooksecurefunc(tot.frame, "Update", function(self)
-                pcall(StyleSmallUnit, self, tot.unit, self.FrameTexture, tot.hb, tot.mb)
+                pcall(StyleSmallUnit, self, tot.unit, self.FrameTexture)
             end)
         end
     end
