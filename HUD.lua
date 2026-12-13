@@ -57,118 +57,92 @@ function ns:InitHUD()
 
     RestylePlayerCastBar(t)
 
-    -- Statusline, lualine-style: one soft coloured segment (zone) and quiet segments
-    -- for the rest. The zone segment turns red/yellow in hostile/contested areas.
-    local infoBar = CreateFrame("Frame", "TokyoNightInfoPill", UIParent, "BackdropTemplate")
-    infoBar:SetHeight(20)
-    ns:RestorePosition(infoBar, "InfoPill", "TOP", UIParent, "TOP", 0, -6)
-    ns:ApplyBackdrop(infoBar, t.bg, t.border)
-    ns:MakeMovable(infoBar, "InfoPill", "Statusline")
-
-    local segments = {}
-    local function Segment(bgColor)
-        local seg = CreateFrame("Frame", nil, infoBar)
-        seg:SetHeight(18)
-        seg.bg = seg:CreateTexture(nil, "BACKGROUND")
-        seg.bg:SetAllPoints()
-        seg.bg:SetTexture(ns.media.flat)
-        if bgColor then
-            seg.bg:SetVertexColor(bgColor[1], bgColor[2], bgColor[3], 1)
-        else
-            seg.bg:SetVertexColor(0, 0, 0, 0)
-        end
-        seg.text = seg:CreateFontString(nil, "OVERLAY")
-        seg.text:SetFont(ns.media.mono, 11, "")
-        seg.text:SetPoint("CENTER")
-        table.insert(segments, seg)
-        return seg
-    end
-
-    local zoneSeg = Segment(t.accent)
-    zoneSeg.text:SetTextColor(t.dark[1], t.dark[2], t.dark[3])
-    local coordSeg = Segment(t.highlight)
-    local fpsSeg = Segment()
-    local msSeg = Segment()
-    local goldSeg = Segment(t.highlight)
-
-    local function Relayout()
-        local x = 1
-        for _, seg in ipairs(segments) do
-            local w = math.ceil(seg.text:GetStringWidth()) + 16
-            seg:SetWidth(w)
-            seg:ClearAllPoints()
-            seg:SetPoint("LEFT", infoBar, "LEFT", x, 0)
-            x = x + w
-        end
-        infoBar:SetWidth(x + 1)
-    end
-
-    local PVP_COLORS = { sanctuary = t.teal, friendly = t.green, hostile = t.red, contested = t.amber, combat = t.red, arena = t.red }
-    local function UpdateZone()
-        local zone = GetMinimapZoneText() or GetZoneText() or ""
-        zoneSeg.text:SetText(zone)
-        local pvpType = C_PvP.GetZonePVPInfo()
-        local c = (pvpType and PVP_COLORS[pvpType]) or t.accent
-        zoneSeg.bg:SetVertexColor(c[1], c[2], c[3], 1)
-        Relayout()
-    end
-    for _, ev in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do
-        infoBar:RegisterEvent(ev)
-    end
-    infoBar:SetScript("OnEvent", UpdateZone)
-
     local function Hex(c) return string.format("%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
     local muted = Hex(t.textMuted)
+    local PVP_COLORS = { sanctuary = t.teal, friendly = t.green, hostile = t.red, contested = t.amber, combat = t.red, arena = t.red }
 
-    local elapsedTotal = 1
-    infoBar:SetScript("OnUpdate", function(_, elapsed)
-        elapsedTotal = elapsedTotal + elapsed
-        if elapsedTotal < 1.0 then return end
-        elapsedTotal = 0
+    -- Optional top-center lualine statusline (off by default; toggleable in /tnui).
+    if TokyoNightUIDB.showStatusline then
+        local infoBar = CreateFrame("Frame", "TokyoNightInfoPill", UIParent, "BackdropTemplate")
+        infoBar:SetHeight(20)
+        ns:RestorePosition(infoBar, "InfoPill", "TOP", UIParent, "TOP", 0, -6)
+        ns:ApplyBackdrop(infoBar, t.bg, t.border)
+        ns:MakeMovable(infoBar, "InfoPill", "Statusline")
 
-        local fps = math.floor(GetFramerate() + 0.5)
-        local _, _, _, worldMS = GetNetStats()
-        worldMS = worldMS or 0
-        local msColor = (worldMS < 120 and t.green) or (worldMS < 250 and t.amber) or t.red
-        fpsSeg.text:SetText(string.format("|cff%s%d|r |cff%sfps|r", Hex(t.text), fps, muted))
-        msSeg.text:SetText(string.format("|cff%s%d|r |cff%sms|r", Hex(msColor), worldMS, muted))
-        goldSeg.text:SetText(string.format("|cff%s%dg|r", Hex(t.amber), math.floor((GetMoney() or 0) / 10000)))
+        local segments = {}
+        local function Segment(bgColor)
+            local seg = CreateFrame("Frame", nil, infoBar)
+            seg:SetHeight(18)
+            seg.bg = seg:CreateTexture(nil, "BACKGROUND")
+            seg.bg:SetAllPoints()
+            seg.bg:SetTexture(ns.media.flat)
+            if bgColor then
+                seg.bg:SetVertexColor(bgColor[1], bgColor[2], bgColor[3], 1)
+            else
+                seg.bg:SetVertexColor(0, 0, 0, 0)
+            end
+            seg.text = seg:CreateFontString(nil, "OVERLAY")
+            seg.text:SetFont(ns.media.mono, 11, "")
+            seg.text:SetPoint("CENTER")
+            table.insert(segments, seg)
+            return seg
+        end
 
-        local coords = "--"
-        local mapID = C_Map.GetBestMapForUnit("player")
-        local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
-        if pos then coords = string.format("%.1f %.1f", pos.x * 100, pos.y * 100) end
-        coordSeg.text:SetText("|cff" .. Hex(t.cyan) .. coords .. "|r")
-        Relayout()
-    end)
+        local zoneSeg = Segment(t.accent)
+        zoneSeg.text:SetTextColor(t.dark[1], t.dark[2], t.dark[3])
+        local fpsSeg = Segment()
+        local msSeg = Segment()
+        local goldSeg = Segment(t.highlight)
+
+        local function Relayout()
+            local x = 1
+            for _, seg in ipairs(segments) do
+                local w = math.ceil(seg.text:GetStringWidth()) + 16
+                seg:SetWidth(w)
+                seg:ClearAllPoints()
+                seg:SetPoint("LEFT", infoBar, "LEFT", x, 0)
+                x = x + w
+            end
+            infoBar:SetWidth(x + 1)
+        end
+
+        local function UpdateZone()
+            local zone = GetMinimapZoneText() or GetZoneText() or ""
+            zoneSeg.text:SetText(zone)
+            local pvpType = C_PvP.GetZonePVPInfo()
+            local c = (pvpType and PVP_COLORS[pvpType]) or t.accent
+            zoneSeg.bg:SetVertexColor(c[1], c[2], c[3], 1)
+            Relayout()
+        end
+        for _, ev in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do
+            infoBar:RegisterEvent(ev)
+        end
+        infoBar:SetScript("OnEvent", UpdateZone)
+
+        local elapsedTotal = 1
+        infoBar:SetScript("OnUpdate", function(_, elapsed)
+            elapsedTotal = elapsedTotal + elapsed
+            if elapsedTotal < 1.0 then return end
+            elapsedTotal = 0
+
+            local fps = math.floor(GetFramerate() + 0.5)
+            local _, _, _, worldMS = GetNetStats()
+            worldMS = worldMS or 0
+            local msColor = (worldMS < 120 and t.green) or (worldMS < 250 and t.amber) or t.red
+            fpsSeg.text:SetText(string.format("|cff%s%d|r |cff%sfps|r", Hex(t.text), fps, muted))
+            msSeg.text:SetText(string.format("|cff%s%d|r |cff%sms|r", Hex(msColor), worldMS, muted))
+            goldSeg.text:SetText(string.format("|cff%s%dg|r", Hex(t.amber), math.floor((GetMoney() or 0) / 10000)))
+            Relayout()
+        end)
+    end
 
     if Minimap then
-        Minimap:SetMaskTexture(ns.media.flat)
-        -- Strip the faint circular compass / blob ring inside the square minimap.
+        -- Keep Blizzard's native circular minimap so ring-anchored icons (Dungeon Finder
+        -- eye, day/night button, addon icons) align cleanly; tint the bezel to Moon blue.
         if MinimapCompassTexture then
-            MinimapCompassTexture:SetTexture(nil)
-            MinimapCompassTexture:Hide()
+            if MinimapCompassTexture.SetDesaturated then MinimapCompassTexture:SetDesaturated(true) end
+            MinimapCompassTexture:SetVertexColor(t.border[1], t.border[2], t.border[3], 1)
         end
-        if Minimap.SetArchBlobRingScalar then pcall(Minimap.SetArchBlobRingScalar, Minimap, 0) end
-        if Minimap.SetQuestBlobRingScalar then pcall(Minimap.SetQuestBlobRingScalar, Minimap, 0) end
-        for _, r in ipairs({ Minimap:GetRegions() }) do
-            if r and r:IsObjectType("Texture") then
-                local atlas = r.GetAtlas and r:GetAtlas()
-                local tex = r.GetTexture and r:GetTexture()
-                local s = (type(atlas) == "string" and atlas:lower()) or (type(tex) == "string" and tex:lower()) or ""
-                if s:find("compass") or s:find("ring") or s:find("border") or s:find("circle") then
-                    r:SetAlpha(0)
-                end
-            end
-        end
-        -- Tell other addons (e.g. LibDBIcon) the minimap is square.
-        function GetMinimapShape() return "SQUARE" end
-
-        local mmBorder = CreateFrame("Frame", nil, Minimap, "BackdropTemplate")
-        mmBorder:SetPoint("TOPLEFT", Minimap, "TOPLEFT", -1, 1)
-        mmBorder:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT", 1, -1)
-        mmBorder:SetFrameLevel(math.max(0, Minimap:GetFrameLevel() - 1))
-        ns:ApplyBackdrop(mmBorder, { 0, 0, 0, 0 }, t.border)
 
         -- Minimap header: hide duplicate gold zone header (statusline already shows zone +
         -- coords) or restyle it into a flat Moon strip when hideMinimapHeader is off.
@@ -181,16 +155,54 @@ function ns:InitHUD()
             if MinimapCluster and MinimapCluster.HeaderUnderlay then
                 ns:KeepHidden(MinimapCluster.HeaderUnderlay)
             end
-            -- Subtle mono clock tucked cleanly right above the top-left of the minimap.
+
+            -- Pull the circular minimap up into the hidden header space and tuck
+            -- Tracking, Addon Compartment, and Calendar cleanly onto the top corners.
+            local function TightenMinimap()
+                if InCombatLockdown() or (EditModeManagerFrame and EditModeManagerFrame:IsShown()) then return end
+                if MinimapCluster and MinimapCluster.MinimapContainer then
+                    MinimapCluster.MinimapContainer:ClearAllPoints()
+                    MinimapCluster.MinimapContainer:SetPoint("TOP", MinimapCluster, "TOP", 0, -6)
+                end
+                if MinimapCluster and MinimapCluster.Tracking then
+                    MinimapCluster.Tracking:ClearAllPoints()
+                    MinimapCluster.Tracking:SetPoint("TOPLEFT", Minimap, "TOPLEFT", 0, 0)
+                end
+                if AddonCompartmentFrame then
+                    AddonCompartmentFrame:ClearAllPoints()
+                    if MinimapCluster and MinimapCluster.Tracking then
+                        AddonCompartmentFrame:SetPoint("TOP", MinimapCluster.Tracking, "BOTTOM", 0, -4)
+                    else
+                        AddonCompartmentFrame:SetPoint("TOPLEFT", Minimap, "TOPLEFT", 0, -24)
+                    end
+                end
+                if GameTimeFrame then
+                    GameTimeFrame:ClearAllPoints()
+                    GameTimeFrame:SetPoint("TOPRIGHT", Minimap, "TOPRIGHT", 4, 0)
+                end
+            end
+            pcall(TightenMinimap)
+            if MinimapCluster and MinimapCluster.Layout then
+                hooksecurefunc(MinimapCluster, "Layout", TightenMinimap)
+            end
+            EventRegistry:RegisterCallback("EditMode.Exit", function()
+                C_Timer.After(0, TightenMinimap)
+            end, Minimap)
+
+            -- Compact mono clock seated cleanly on the bottom rim (6-o'clock) of the circular
+            -- minimap, with hover tooltip for zone, FPS, latency, and gold.
             local miniClock = CreateFrame("Frame", "TokyoNightMiniClock", Minimap, "BackdropTemplate")
             miniClock:SetFrameLevel(Minimap:GetFrameLevel() + 6)
-            miniClock:SetSize(46, 16)
-            miniClock:SetPoint("BOTTOMLEFT", mmBorder, "TOPLEFT", 0, 3)
-            ns:ApplyBackdrop(miniClock, { t.bg[1], t.bg[2], t.bg[3], 0.90 }, t.border)
+            miniClock:SetSize(44, 15)
+            miniClock:SetPoint("CENTER", Minimap, "BOTTOM", 0, 2)
+            miniClock:EnableMouse(true)
+            ns:ApplyBackdrop(miniClock, t.bg, t.border)
+
             local mcText = miniClock:CreateFontString(nil, "OVERLAY")
             mcText:SetFont(ns.media.mono, 10, "")
             mcText:SetPoint("CENTER")
             mcText:SetTextColor(t.text[1], t.text[2], t.text[3])
+
             local clockAcc = 1
             miniClock:SetScript("OnUpdate", function(_, elapsed)
                 clockAcc = clockAcc + elapsed
@@ -200,6 +212,24 @@ function ns:InitHUD()
                 local fmt = military and "%H:%M" or "%I:%M"
                 mcText:SetText((date(fmt):gsub("^0", "")))
             end)
+
+            miniClock:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+                local zone = GetMinimapZoneText() or GetZoneText() or ""
+                local pvpType = C_PvP.GetZonePVPInfo()
+                local zc = (pvpType and PVP_COLORS[pvpType]) or t.accent
+                GameTooltip:AddLine(zone, zc[1], zc[2], zc[3])
+                local _, _, homeMS, worldMS = GetNetStats()
+                GameTooltip:AddDoubleLine("FPS", tostring(math.floor(GetFramerate() + 0.5)),
+                    t.textMuted[1], t.textMuted[2], t.textMuted[3], t.text[1], t.text[2], t.text[3])
+                GameTooltip:AddDoubleLine("Latency", string.format("%d / %d ms", homeMS or 0, worldMS or 0),
+                    t.textMuted[1], t.textMuted[2], t.textMuted[3], t.green[1], t.green[2], t.green[3])
+                GameTooltip:AddDoubleLine("Gold", ns.GetCoinText(GetMoney() or 0),
+                    t.textMuted[1], t.textMuted[2], t.textMuted[3], t.amber[1], t.amber[2], t.amber[3])
+                GameTooltip:Show()
+            end)
+            miniClock:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
             -- Hide Blizzard's clock both now and if Blizzard_TimeManager loads later.
             local function HideBlizzClock()
                 if TimeManagerClockButton then ns:KeepHidden(TimeManagerClockButton) end
@@ -240,7 +270,6 @@ function ns:InitHUD()
         if TokyoNightUIDB.fadeMinimapButtons then
             local keepVisible = {}
             local function MarkKeep(f) if f then keepVisible[f] = true end end
-            MarkKeep(mmBorder)
             MarkKeep(Minimap)
             MarkKeep(QueueStatusButton)
             if MinimapCluster then
@@ -327,7 +356,7 @@ function ns:InitHUD()
 
         local xpHolder = CreateFrame("Frame", "TokyoNightXPBar", Minimap, "BackdropTemplate")
         xpHolder:SetWidth(Minimap:GetWidth() + 2)
-        ns:RestorePosition(xpHolder, "XPBar", "TOP", mmBorder, "BOTTOM", 0, -20)
+        ns:RestorePosition(xpHolder, "XPBar", "TOP", Minimap, "BOTTOM", 0, -21)
         ns:MakeMovable(xpHolder, "XPBar", "XP / Rep Bar")
         xpHolder:SetHeight(14)
         xpHolder:EnableMouse(true)

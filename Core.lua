@@ -230,6 +230,7 @@ local defaults = {
     idleOpacity = 0.18,
     hideMinimapHeader = true,
     fadeMinimapButtons = true,
+    showStatusline = false,
     showNameplates = true,
     showGroupFrames = true,
     showAllInOneBag = true,
@@ -868,6 +869,7 @@ local function OpenConfigPanel()
         { key = "showGroupFrames", label = "themed party & raid" },
         { key = "hideMinimapHeader", label = "clean minimap header" },
         { key = "fadeMinimapButtons", label = "fade minimap buttons" },
+        { key = "showStatusline", label = "top statusline" },
         { key = "combatFade", label = "fade bars out of combat" },
     })
     Section("look", {
