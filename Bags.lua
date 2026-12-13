@@ -4,14 +4,17 @@ local function FlatButton(parent, text, width, height, onClick, template)
     local t = ns:GetTheme()
     local b = CreateFrame("Button", nil, parent, template or "BackdropTemplate")
     b:SetSize(width, height or 22)
+    if not b.SetBackdrop then
+        b:SetFrameLevel(parent:GetFrameLevel() + 2)
+    end
     ns:ApplyBackdrop(b, t.highlight, t.border)
     local fs = b:CreateFontString(nil, "OVERLAY")
     fs:SetFont(ns.media.mono, 11, "")
     fs:SetPoint("CENTER")
     fs:SetText(text)
     fs:SetTextColor(t.text[1], t.text[2], t.text[3])
-    b:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(t.accent[1], t.accent[2], t.accent[3], 1) end)
-    b:SetScript("OnLeave", function(self) self:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1) end)
+    b:SetScript("OnEnter", function(self) ns:SetBorderColor(self, t.accent[1], t.accent[2], t.accent[3], 1) end)
+    b:SetScript("OnLeave", function(self) ns:SetBorderColor(self, t.border[1], t.border[2], t.border[3], 1) end)
     if onClick then b:SetScript("OnClick", onClick) end
     return b
 end
@@ -25,11 +28,14 @@ function ns:InitBags()
     local GAP = 4
     local MAX_BAG = Enum.BagIndex.ReagentBag or 5
 
-    local bagWin = CreateFrame("Frame", "TokyoNightBagWindow", UIParent, "BackdropTemplate")
+    -- Explicitly protected via SecureHandlerBaseTemplate so SecureHandlerSetFrameRef can
+    -- wrap bagWin into a secure frame handle for combat-safe Show/Hide snippets.
+    local bagWin = CreateFrame("Frame", "TokyoNightBagWindow", UIParent, "SecureHandlerBaseTemplate")
     bagWin:SetSize((COLS * (SLOT_SIZE + GAP)) + 20, 360)
+    bagWin:SetFrameStrata("HIGH")
+    bagWin:SetFrameLevel(10)
     ns:RestorePosition(bagWin, "BagWindow", "BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 96)
     ns:ApplyBackdrop(bagWin, t.bg, t.accent)
-    bagWin:SetFrameStrata("HIGH")
     bagWin:SetMovable(true)
     bagWin:EnableMouse(true)
     bagWin:RegisterForDrag("LeftButton")
@@ -56,7 +62,7 @@ function ns:InitBags()
     slotCounter:SetPoint("LEFT", title, "RIGHT", 8, 0)
     slotCounter:SetTextColor(t.textMuted[1], t.textMuted[2], t.textMuted[3])
 
-    local closeBtn = FlatButton(bagWin, "x", 22, 22, nil, "SecureHandlerClickTemplate, BackdropTemplate")
+    local closeBtn = FlatButton(bagWin, "x", 22, 22, nil, "SecureHandlerClickTemplate")
     closeBtn:SetPoint("TOPRIGHT", -6, -6)
     closeBtn:RegisterForClicks("LeftButtonUp")
 
@@ -453,19 +459,20 @@ function ns:InitBags()
     ]]
 
     local pendingSecureSetup = false
+    local secureButtonsReady = false
     function ns:BindSecureBagToggle(btn)
         if not btn then return end
         if InCombatLockdown() then
             pendingSecureSetup = true
             return
         end
-        btn:SetFrameRef("bagWin", bagWin)
+        SecureHandlerSetFrameRef(btn, "bagWin", bagWin)
         btn:SetAttribute("_onclick", TOGGLE_SNIPPET)
     end
 
     local toggleBtn = CreateFrame("Button", "TokyoNightBagToggleButton", UIParent, "SecureHandlerClickTemplate")
     toggleBtn:RegisterForClicks("LeftButtonDown")
-    toggleBtn:Hide()
+    toggleBtn:EnableMouse(false)
 
     local function SetupSecureButtons()
         if InCombatLockdown() then
@@ -473,17 +480,25 @@ function ns:InitBags()
             return
         end
         pendingSecureSetup = false
-        closeBtn:SetFrameRef("bagWin", bagWin)
+        SecureHandlerSetFrameRef(closeBtn, "bagWin", bagWin)
         closeBtn:SetAttribute("_onclick", CLOSE_SNIPPET)
         ns:BindSecureBagToggle(toggleBtn)
         if ns.dockBagButton then
             ns:BindSecureBagToggle(ns.dockBagButton)
         end
+        secureButtonsReady = true
     end
-    pcall(SetupSecureButtons)
+    local function RunSafe(label, fn)
+        local ok, err = pcall(fn)
+        if not ok then
+            ns:Print("|cfff7768eBag " .. label .. " failed:|r " .. tostring(err))
+        end
+    end
+    RunSafe("secure setup", SetupSecureButtons)
 
     local pendingBindings = false
     local function UpdateBagBindings()
+        if not secureButtonsReady then return end
         if InCombatLockdown() then
             pendingBindings = true
             return
@@ -564,8 +579,8 @@ function ns:InitBags()
     end
 
     -- Pre-build slots and route bag keybinds immediately (and keep synced on login / updates).
-    pcall(EnsureBagSlots)
-    pcall(UpdateBagBindings)
+    RunSafe("slot prebuild", EnsureBagSlots)
+    RunSafe("keybinds", UpdateBagBindings)
 
     local bagEv = CreateFrame("Frame")
     bagEv:RegisterEvent("PLAYER_ENTERING_WORLD")
@@ -578,14 +593,16 @@ function ns:InitBags()
     bagEv:SetScript("OnEvent", function(_, event, bag, slot)
         if event == "PLAYER_REGEN_ENABLED" then
             if pendingSecureSetup then
-                pcall(SetupSecureButtons)
-            end
-            if pendingBindings then
-                pcall(UpdateBagBindings)
+                RunSafe("secure setup", SetupSecureButtons)
+                if secureButtonsReady then
+                    RunSafe("keybinds", UpdateBagBindings)
+                end
+            elseif pendingBindings then
+                RunSafe("keybinds", UpdateBagBindings)
             end
             if pendingCombatRefresh then
                 pendingCombatRefresh = false
-                pcall(EnsureBagSlots)
+                RunSafe("slot prebuild", EnsureBagSlots)
                 if bagWin:IsShown() then
                     ScheduleRefresh()
                 end
@@ -593,12 +610,12 @@ function ns:InitBags()
             return
         end
         if event == "UPDATE_BINDINGS" then
-            pcall(UpdateBagBindings)
+            RunSafe("keybinds", UpdateBagBindings)
             return
         end
         if event == "PLAYER_ENTERING_WORLD" then
-            pcall(UpdateBagBindings)
-            pcall(EnsureBagSlots)
+            RunSafe("keybinds", UpdateBagBindings)
+            RunSafe("slot prebuild", EnsureBagSlots)
             if bagWin:IsShown() then
                 ScheduleRefresh()
             end
@@ -606,7 +623,7 @@ function ns:InitBags()
         end
         if event == "BAG_UPDATE_DELAYED" then
             if not InCombatLockdown() then
-                pcall(EnsureBagSlots)
+                RunSafe("slot prebuild", EnsureBagSlots)
             else
                 pendingCombatRefresh = true
             end

@@ -249,9 +249,12 @@ local function MakeDockButton(parent, size, template)
     local t = ns:GetTheme()
     local b = CreateFrame("Button", nil, parent, template or "BackdropTemplate")
     b:SetSize(size, size)
+    if not b.SetBackdrop then
+        b:SetFrameLevel(parent:GetFrameLevel() + 2)
+    end
     ns:ApplyBackdrop(b, t.bgAlt, t.border)
-    b:SetScript("OnEnter", function(self) self:SetBackdropBorderColor(t.accent[1], t.accent[2], t.accent[3], 1) end)
-    b:HookScript("OnLeave", function(self) self:SetBackdropBorderColor(t.border[1], t.border[2], t.border[3], 1) end)
+    b:SetScript("OnEnter", function(self) ns:SetBorderColor(self, t.accent[1], t.accent[2], t.accent[3], 1) end)
+    b:HookScript("OnLeave", function(self) ns:SetBorderColor(self, t.border[1], t.border[2], t.border[3], 1) end)
     return b
 end
 
@@ -279,7 +282,7 @@ local function BuildDock()
 
     -- Bag button: icon + free-slot count; toggles the bag window (combat-safe when all-in-one bags are enabled).
     local useSecureBag = TokyoNightUIDB.showAllInOneBag
-    local bag = MakeDockButton(dock, 30, useSecureBag and "SecureHandlerClickTemplate, BackdropTemplate" or "BackdropTemplate")
+    local bag = MakeDockButton(dock, 30, useSecureBag and "SecureHandlerClickTemplate" or "BackdropTemplate")
     bag:SetPoint("LEFT", dock, "LEFT", 4, 0)
     local icon = bag:CreateTexture(nil, "ARTWORK")
     icon:SetPoint("TOPLEFT", 1, -1)
