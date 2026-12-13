@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.7.0
+
+### Changed
+- **Blizzard Tracked Buffs enabled & restyled:** Stopped hiding `BuffIconCooldownViewer` and `BuffBarCooldownViewer` so Blizzard's Tracked Buffs work natively wherever placed in Edit Mode, restyled with cropped square icons, flat bar fills, pure C-anchored 1px Moon borders, JetBrains Mono timers, and optional out-of-combat fade.
+- **Native top-right Buffs & Debuffs:** Stopped overriding `BuffFrame` / `DebuffFrame` to top-center so Edit Mode owns their position natively (top-right by default next to the minimap) while keeping all aura icons themed in TokyoNight Moon.
+- **Circular Moon-tinted minimap & rim clock:** Kept Blizzard's native circular minimap (with a Moon-tinted bezel) so ring-anchored icons like the Dungeon Finder eye and day/night button align properly; pulled the circle up into the hidden header space, tucked Tracking, Addon Compartment (`3`), and Calendar onto the top corners, and centered a compact `44x15` JetBrains Mono clock on the 6-o'clock rim (with hover tooltip for Zone, FPS, Latency, and Gold).
+- **Opt-in top statusline:** Made the top-center `TokyoNightInfoPill` statusline opt-in via the **top statusline** toggle in `/tnui` (`showStatusline`, off by default) and removed its duplicate coordinates segment.
+- **Class palette polish:** Softened Paladin `pink` from neon `#ff007c` to calm dusty rose (`#e08cba` Storm / `#eb94c2` Moon) and deepened Shaman `blue1` from cyan-teal to unmistakable royal cobalt blue (`#3875e0` Storm / `#3d7deb` Moon) so Shamans no longer look like Mages in party/raid frames.
+
 ## v2.6.1
 
 ### Added
