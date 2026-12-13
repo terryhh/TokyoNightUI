@@ -375,7 +375,9 @@ function ns:InitHUD()
         local barMode = "xp"
 
         local function UpdateXP()
-            local isMax = IsPlayerAtEffectiveMaxLevel()
+            local maxLvl = (GetMaxPlayerLevel and GetMaxPlayerLevel())
+                or (GetMaxLevelForPlayerExpansion and GetMaxLevelForPlayerExpansion())
+            local isMax = maxLvl and UnitLevel("player") >= maxLvl
             local cur, max = UnitXP("player"), UnitXPMax("player")
             if not isMax and max and max > 0 then
                 barMode = "xp"

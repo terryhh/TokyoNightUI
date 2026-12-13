@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.6.1
+
+### Fixed
+- Fixed a Lua error in the minimap XP/rep bar (`HUD.lua:378`: `IsPlayerAtEffectiveMaxLevel` is nil on WoW: Forever); max-level detection now uses `GetMaxPlayerLevel` / `GetMaxLevelForPlayerExpansion`.
+
 ## v2.6.0
 
 ### Added
